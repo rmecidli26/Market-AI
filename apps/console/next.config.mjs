@@ -12,7 +12,6 @@ if (existsSync(rootEnv)) {
 }
 
 /** @type {import('next').NextConfig} */
-const API = process.env.API_INTERNAL_URL ?? `http://localhost:${process.env.API_PORT ?? 4000}`;
 
 const dev = process.env.NODE_ENV !== 'production';
 // Browser-side protections for every page: no framing (clickjacking), scripts only from this site,
@@ -50,9 +49,6 @@ const nextConfig = {
   async redirects() {
     return [{ source: '/', destination: '/az', permanent: false }];
   },
-  // The browser talks only to this origin; /api is forwarded to the NestJS API so the session cookie stays first-party.
-  async rewrites() {
-    return [{ source: '/api/:path*', destination: `${API}/api/:path*` }];
-  },
+  // /api/* is forwarded to the NestJS API by src/app/api/[...path]/route.ts (address read at request time).
 };
 export default nextConfig;
