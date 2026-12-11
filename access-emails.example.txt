@@ -1,0 +1,15 @@
+# Market AI: sistemə girə bilən emaillər
+#
+# Hər sətirdə bir email. Şifrə lazım deyil: email yazıb daxil olur.
+# Emaildən sonra istəsən rol və filial kodu yaz:
+#
+#   ali@gmail.com                    → şirkət admini (bütün filialları görür)
+#   aysel@gmail.com manager NRM      → Nərimanov filialının müdiri
+#   kamran@gmail.com employee YSL    → Yasamal filialının işçisi
+#
+# # ilə başlayan sətirlər nəzərə alınmır. Faylı saxlayan kimi qüvvəyə minir, sistemi
+# yenidən başlatmaq lazım deyil. Siyahıdan silmək girişi bağlamır: artıq hesabı olan adamı
+# sistemdə İşçilər → status "deaktiv" ilə bağlayın.
+#
+# Bundan başqa sistemdə İşçilər bölməsindən əlavə olunan hər kəs də girə bilir.
+

@@ -1,0 +1,677 @@
+{
+  "format": "market-ai-boycott-feed/v1",
+  "generated": "2026-11-24",
+  "note": "Curated by the Market AI project from the cited sources. verification is per listing, not a judgement on allegations.",
+  "entries": [
+    {
+      "brand_name": "Burger King",
+      "parent_company": "Restaurant Brands International",
+      "category": "BDS_ORGANIC",
+      "reason": "Grassroots boycott supported by BDS (not initiated by it).",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [
+        "BK"
+      ],
+      "relationships": []
+    },
+    {
+      "brand_name": "Coca-Cola",
+      "parent_company": "The Coca-Cola Company",
+      "category": "BDS_ORGANIC",
+      "reason": "Grassroots boycott supported by BDS (not initiated by it).",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [
+        "Coca Cola",
+        "Coke",
+        "Koka-Kola"
+      ],
+      "relationships": [
+        {
+          "name": "BonAqua",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Cappy",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Fanta",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Fuse Tea",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Powerade",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Sprite",
+          "type": "OWNED_BRAND"
+        }
+      ]
+    },
+    {
+      "brand_name": "Domino's Pizza",
+      "parent_company": null,
+      "category": "BDS_ORGANIC",
+      "reason": "Grassroots boycott supported by BDS (not initiated by it).",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [
+        "Dominos"
+      ],
+      "relationships": []
+    },
+    {
+      "brand_name": "McDonald's",
+      "parent_company": null,
+      "category": "BDS_ORGANIC",
+      "reason": "Grassroots boycott supported by BDS (not initiated by it): support / in-kind donations by Israeli franchise.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [
+        "McDonalds"
+      ],
+      "relationships": []
+    },
+    {
+      "brand_name": "Papa John's",
+      "parent_company": null,
+      "category": "BDS_ORGANIC",
+      "reason": "Grassroots boycott supported by BDS (not initiated by it).",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [],
+      "relationships": []
+    },
+    {
+      "brand_name": "Pizza Hut",
+      "parent_company": "Yum! Brands",
+      "category": "BDS_ORGANIC",
+      "reason": "Grassroots boycott supported by BDS (not initiated by it).",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [],
+      "relationships": []
+    },
+    {
+      "brand_name": "Wix",
+      "parent_company": null,
+      "category": "BDS_ORGANIC",
+      "reason": "Grassroots boycott supported by BDS (not initiated by it).",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [],
+      "relationships": []
+    },
+    {
+      "brand_name": "AXA",
+      "parent_company": null,
+      "category": "BDS_PRIORITY",
+      "reason": "BDS consumer priority target: investments in arms companies supplying Israel.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [],
+      "relationships": []
+    },
+    {
+      "brand_name": "Carrefour",
+      "parent_company": "Carrefour Group",
+      "category": "BDS_PRIORITY",
+      "reason": "BDS consumer priority target: Israeli franchise with Electra Consumer Products / Yenot Bitan, settlement branch, gifts to soldiers.",
+      "evidence_note": null,
+      "source": {
+        "title": "Boycott Carrefour campaign page",
+        "url": "https://www.bdsmovement.net/boycott-carrefour",
+        "publisher": "BDS Movement",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": null
+      },
+      "aliases": [
+        "Carrefour Express",
+        "Carrefour Market"
+      ],
+      "relationships": [
+        {
+          "name": "Carrefour Israel",
+          "type": "FRANCHISEE"
+        },
+        {
+          "name": "Electra Consumer Products",
+          "type": "FRANCHISEE"
+        },
+        {
+          "name": "Yenot Bitan",
+          "type": "FRANCHISEE"
+        }
+      ]
+    },
+    {
+      "brand_name": "Chevron",
+      "parent_company": null,
+      "category": "BDS_PRIORITY",
+      "reason": "BDS consumer priority target: extracts gas claimed by Israel in the East Mediterranean.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [
+        "Chevron Corporation"
+      ],
+      "relationships": [
+        {
+          "name": "Caltex",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Texaco",
+          "type": "OWNED_BRAND"
+        }
+      ]
+    },
+    {
+      "brand_name": "Dell",
+      "parent_company": "Dell Technologies",
+      "category": "BDS_PRIORITY",
+      "reason": "BDS consumer priority target: supplies servers and services to the Israeli military.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [],
+      "relationships": [
+        {
+          "name": "Alienware",
+          "type": "OWNED_BRAND"
+        }
+      ]
+    },
+    {
+      "brand_name": "Disney+",
+      "parent_company": "The Walt Disney Company",
+      "category": "BDS_PRIORITY",
+      "reason": "BDS consumer priority target (Disney+ incl. Marvel content).",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [
+        "Disney Plus"
+      ],
+      "relationships": [
+        {
+          "name": "Marvel",
+          "type": "OWNED_BRAND"
+        }
+      ]
+    },
+    {
+      "brand_name": "HP",
+      "parent_company": null,
+      "category": "BDS_PRIORITY",
+      "reason": "BDS consumer priority target (HP Inc. and HPE): technology for Israeli government, military, prison and police systems.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [
+        "HP Inc",
+        "HPE",
+        "Hewlett Packard Enterprise",
+        "Hewlett-Packard"
+      ],
+      "relationships": []
+    },
+    {
+      "brand_name": "Intel",
+      "parent_company": null,
+      "category": "BDS_PRIORITY",
+      "reason": "BDS consumer priority target: Israeli operations cited as supporting the war effort.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [],
+      "relationships": []
+    },
+    {
+      "brand_name": "Microsoft",
+      "parent_company": null,
+      "category": "BDS_PRIORITY",
+      "reason": "BDS consumer priority target: Azure cloud and AI services to the Israeli military.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [],
+      "relationships": [
+        {
+          "name": "Xbox",
+          "type": "OWNED_BRAND"
+        }
+      ]
+    },
+    {
+      "brand_name": "RE/MAX",
+      "parent_company": null,
+      "category": "BDS_PRIORITY",
+      "reason": "BDS consumer priority target: markets property in Israeli settlements.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [
+        "Remax"
+      ],
+      "relationships": []
+    },
+    {
+      "brand_name": "Reebok",
+      "parent_company": null,
+      "category": "BDS_PRIORITY",
+      "reason": "BDS consumer priority target: sponsorship of the Israel Football Association, which includes settlement teams.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [],
+      "relationships": []
+    },
+    {
+      "brand_name": "Siemens",
+      "parent_company": null,
+      "category": "BDS_PRIORITY",
+      "reason": "BDS consumer priority target: main contractor for a planned Israel-EU undersea cable connecting settlements.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [],
+      "relationships": []
+    },
+    {
+      "brand_name": "SodaStream",
+      "parent_company": "PepsiCo",
+      "category": "BDS_PRIORITY",
+      "reason": "BDS consumer priority target: displacement of Bedouin citizens in the Naqab and treatment of Palestinian workers.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [],
+      "relationships": [
+        {
+          "name": "PepsiCo",
+          "type": "PARENT"
+        }
+      ]
+    },
+    {
+      "brand_name": "Teva",
+      "parent_company": "Teva Pharmaceutical Industries",
+      "category": "BDS_PRIORITY",
+      "reason": "BDS consumer priority target: Israeli pharmaceutical company.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [
+        "Teva Pharmaceuticals"
+      ],
+      "relationships": []
+    },
+    {
+      "brand_name": "Ülker",
+      "parent_company": "Yıldız Holding / pladis",
+      "category": "COMMUNITY_REPORTED",
+      "reason": "Included on community boycott lists because of Yıldız Holding's corporate relationships (executives' meeting with the Starbucks CEO). Not a BDS target.",
+      "evidence_note": "Disputed: the company rejects the claims and reports winning defamation cases. Ülker is a Turkish brand, not Israeli-owned.",
+      "source": {
+        "title": "Ülker Grubuna 'Starbucks' operasyonu",
+        "url": "https://www.gazetebirlik.com/ulker-grubuna-starbucks-operasyonu",
+        "publisher": "Yeni Birlik",
+        "source_type": "NEWS_REPORT",
+        "published_date": null
+      },
+      "aliases": [
+        "Ulker"
+      ],
+      "relationships": [
+        {
+          "name": "Albeni",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Biskrem",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Godiva",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Halley",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "McVitie's",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Superfresh",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Yıldız Holding",
+          "type": "PARENT"
+        },
+        {
+          "name": "pladis",
+          "type": "PARENT"
+        }
+      ]
+    },
+    {
+      "brand_name": "Nestlé",
+      "parent_company": null,
+      "category": "GRASSROOTS",
+      "reason": "Consumer boycott calls linked to Nestlé's majority ownership of Israeli food company Osem. Not listed on the BDS consumer priority page.",
+      "evidence_note": null,
+      "source": {
+        "title": "Nestle says its sales are taking a hit due to Israel-linked boycotts",
+        "url": "https://invezz.com/news/2024/10/17/nestle-says-its-sales-are-taking-a-hit-due-to-israel-linked-boycotts/",
+        "publisher": "Invezz",
+        "source_type": "NEWS_REPORT",
+        "published_date": "2024-10-17"
+      },
+      "aliases": [
+        "Nestle"
+      ],
+      "relationships": [
+        {
+          "name": "KitKat",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Maggi",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Milo",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Nescafé",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Nesquik",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Nestlé Pure Life",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Osem",
+          "type": "SUBSIDIARY"
+        }
+      ]
+    },
+    {
+      "brand_name": "PepsiCo",
+      "parent_company": null,
+      "category": "GRASSROOTS",
+      "reason": "Parent company of BDS priority target SodaStream (acquired Dec 2018). PepsiCo itself is not named on the BDS consumer priority page; boycott calls are grassroots.",
+      "evidence_note": null,
+      "source": {
+        "title": "PepsiCo completes acquisition of SodaStream International Ltd.",
+        "url": "https://www.pepsico.com/newsroom/press-releases/2018/pepsico-completes-acquisition-of-sodastream-international-ltd",
+        "publisher": "PepsiCo",
+        "source_type": "CORPORATE_RECORD",
+        "published_date": "2018-12-05"
+      },
+      "aliases": [
+        "Pepsi Co"
+      ],
+      "relationships": [
+        {
+          "name": "7UP",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Cheetos",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Doritos",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Lay's",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Mirinda",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Pepsi",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Quaker",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "Ruffles",
+          "type": "OWNED_BRAND"
+        },
+        {
+          "name": "SodaStream",
+          "type": "SUBSIDIARY"
+        },
+        {
+          "name": "Yedigün",
+          "type": "OWNED_BRAND"
+        }
+      ]
+    },
+    {
+      "brand_name": "Starbucks",
+      "parent_company": null,
+      "category": "GRASSROOTS",
+      "reason": "Widespread consumer boycott since October 2023. Not an official BDS target.",
+      "evidence_note": "The basis of the boycott is disputed; Starbucks states it does not fund the Israeli government or military.",
+      "source": {
+        "title": "Factsheet: Starbucks and the boycott",
+        "url": "https://www.cjpme.org/fs_241",
+        "publisher": "Canadians for Justice and Peace in the Middle East",
+        "source_type": "INDEPENDENT_DATABASE",
+        "published_date": null
+      },
+      "aliases": [
+        "Starbucks Coffee"
+      ],
+      "relationships": []
+    },
+    {
+      "brand_name": "Airbnb",
+      "parent_company": null,
+      "category": "PRESSURE_TARGET",
+      "reason": "BDS pressure target: listed in the UN database; offers rentals in settlements.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [],
+      "relationships": []
+    },
+    {
+      "brand_name": "Amazon",
+      "parent_company": null,
+      "category": "PRESSURE_TARGET",
+      "reason": "BDS pressure target: Project Nimbus cloud/AI contract.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [],
+      "relationships": []
+    },
+    {
+      "brand_name": "Booking.com",
+      "parent_company": "Booking Holdings",
+      "category": "PRESSURE_TARGET",
+      "reason": "BDS pressure target: listed in the UN database; offers rentals in settlements.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [
+        "Booking Holdings"
+      ],
+      "relationships": []
+    },
+    {
+      "brand_name": "Expedia",
+      "parent_company": null,
+      "category": "PRESSURE_TARGET",
+      "reason": "BDS pressure target: listed in the UN database; offers rentals in settlements.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [],
+      "relationships": []
+    },
+    {
+      "brand_name": "Google",
+      "parent_company": "Alphabet",
+      "category": "PRESSURE_TARGET",
+      "reason": "BDS pressure target: Project Nimbus cloud/AI contract.",
+      "evidence_note": null,
+      "source": {
+        "title": "Guide to BDS Boycott (What to boycott)",
+        "url": "https://bdsmovement.net/Guide-to-BDS-Boycott",
+        "publisher": "BDS Movement (Palestinian BDS National Committee)",
+        "source_type": "OFFICIAL_BDS",
+        "published_date": "2024-06-12"
+      },
+      "aliases": [],
+      "relationships": []
+    }
+  ]
+}

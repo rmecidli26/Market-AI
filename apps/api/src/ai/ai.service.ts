@@ -1,0 +1,540 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { AuditService } from '../audit/audit.service';
+import type { AuthUser } from '../common/auth-user';
+import { assertBranchAccess, Db, one, rows, scopedBranch, type Tx } from '../common/db.service';
+import { imageExpr } from '../catalog/catalog.service';
+import { todayBaku } from '../common/http';
+import { NotifyService } from '../notify/notify.service';
+import { estimateElasticity, forecast, type DailySale } from './forecast';
+import { DEFAULT_CONFIG, infer, type FuzzyConfig } from './fuzzy';
+import { evaluatePrices } from './optimizer';
+
+export const DEFAULT_ELASTICITY = -2;
+/** Batches further than this from expiry are not analysed (urgency "very low" never discounts). */
+export const ANALYSE_WITHIN_DAYS = 21;
+
+export interface Analysis {
+  batchId: string;
+  branchId: string;
+  variantId: string;
+  product: string;
+  imageUrl?: string | null;
+  lot: string;
+  daysLeft: number;
+  stock: number;
+  price: number;
+  cost: number;
+  discountPct: number;
+  proposedPrice: number;
+  intensity: number;
+  confidence: 'high' | 'medium' | 'low';
+  belowCost: boolean;
+  expected: {
+    units: number;
+    unsold: number;
+    revenue: number;
+    profit: number;
+    baselineProfit: number;
+    waste: number;
+  };
+  explanation: Record<string, unknown>;
+}
+
+@Injectable()
+export class AiService {
+  constructor(
+    private readonly db: Db,
+    private readonly audit: AuditService,
+    private readonly notify: NotifyService,
+  ) {}
+
+  async activeConfig(c: Tx, companyId: string): Promise<{ version: number; config: FuzzyConfig }> {
+    const r = await one(
+      c,
+      `SELECT version, config FROM ai_engine_configs WHERE company_id = $1 AND category_id IS NULL AND is_active ORDER BY version DESC LIMIT 1`,
+      [companyId],
+    );
+    return r
+      ? { version: r.version, config: { ...DEFAULT_CONFIG, ...r.config } }
+      : { version: 0, config: DEFAULT_CONFIG };
+  }
+
+  getConfig(u: AuthUser) {
+    return this.db.tx(u, async (c) => {
+      const active = await this.activeConfig(c, u.companyId!);
+      const history = await rows(
+        c,
+        `SELECT a.version, a.created_at, a.is_active, usr.full_name AS created_by FROM ai_engine_configs a LEFT JOIN users usr ON usr.id = a.created_by
+                                      WHERE a.company_id = $1 AND a.category_id IS NULL ORDER BY a.version DESC LIMIT 20`,
+        [u.companyId],
+      );
+      return { ...active, defaults: DEFAULT_CONFIG, history };
+    });
+  }
+
+  saveConfig(u: AuthUser, cfg: FuzzyConfig) {
+    validateConfig(cfg);
+    return this.db.tx(u, async (c) => {
+      const prev = await one(
+        c,
+        `SELECT COALESCE(max(version), 0) AS v FROM ai_engine_configs WHERE company_id = $1 AND category_id IS NULL`,
+        [u.companyId],
+      );
+      const version = Number(prev.v) + 1;
+      await c.query(
+        `UPDATE ai_engine_configs SET is_active = false WHERE company_id = $1 AND category_id IS NULL`,
+        [u.companyId],
+      );
+      await c.query(
+        `INSERT INTO ai_engine_configs (company_id, version, config, created_by) VALUES ($1, $2, $3, $4)`,
+        [u.companyId, version, JSON.stringify({ ...cfg, version: `v${version}` }), u.id],
+      );
+      await this.audit.record(c, {
+        companyId: u.companyId,
+        actorUserId: u.id,
+        action: 'ai.config_saved',
+        entityType: 'ai_engine_config',
+        entityId: String(version),
+        after: cfg,
+      });
+      return { version };
+    });
+  }
+
+  /** Analyses one batch: forecast, fuzzy intensity, then the most profitable price inside the fuzzy window. */
+  async analyse(
+    c: Tx,
+    companyId: string,
+    batchId: string,
+    cfgIn?: { version: number; config: FuzzyConfig },
+  ): Promise<Analysis | null> {
+    const b = await one(
+      c,
+      `SELECT pb.id, pb.branch_id, pb.variant_id, pb.lot_number, pb.expires_on::text, pb.quantity_on_hand, pb.purchase_price, pb.status,
+              v.full_name, ${imageExpr('v')} AS image_url, v.selling_price, v.cost_price, COALESCE(bi.local_price, v.selling_price) AS price,
+              COALESCE(cat.max_discount_pct, 50)::float AS max_pct, cat.name AS category,
+              (pb.expires_on - (now() AT TIME ZONE 'Asia/Baku')::date) AS days_left
+         FROM product_batches pb JOIN product_variants v ON v.id = pb.variant_id JOIN products p ON p.id = v.product_id
+         LEFT JOIN categories cat ON cat.id = p.category_id
+         LEFT JOIN branch_inventory bi ON bi.branch_id = pb.branch_id AND bi.variant_id = pb.variant_id
+        WHERE pb.id = $1`,
+      [batchId],
+    );
+    if (
+      !b ||
+      b.days_left <= 0 ||
+      b.quantity_on_hand <= 0 ||
+      !['active', 'discounted'].includes(b.status)
+    )
+      return null;
+    const { version, config } = cfgIn ?? (await this.activeConfig(c, companyId));
+    const today = todayBaku();
+    const sales: DailySale[] = (
+      await rows(
+        c,
+        `SELECT sold_on::text AS day, sum(quantity)::int AS quantity, (sum(revenue) / NULLIF(sum(quantity), 0))::bigint AS unit_price
+                       FROM sales_history WHERE branch_id = $1 AND variant_id = $2 AND sold_on >= (now() AT TIME ZONE 'Asia/Baku')::date - 90 AND sold_on < (now() AT TIME ZONE 'Asia/Baku')::date
+                      GROUP BY sold_on ORDER BY sold_on`,
+        [b.branch_id, b.variant_id],
+      )
+    ).map((r) => ({ day: r.day, quantity: r.quantity, unitPrice: Number(r.unit_price ?? 0) }));
+    const fc = forecast(sales, today, b.days_left);
+    // FEFO: earlier-expiring stock of the same product sells first and eats into the forecast.
+    const ahead = await one(
+      c,
+      `SELECT COALESCE(sum(quantity_on_hand), 0)::int AS q FROM sellable_batches WHERE branch_id = $1 AND variant_id = $2 AND expires_on < $3`,
+      [b.branch_id, b.variant_id, b.expires_on],
+    );
+    const demandForBatch = Math.max(0, fc.unitsBeforeExpiry - ahead.q);
+    const pressure = b.quantity_on_hand / Math.max(0.5, demandForBatch);
+    const peers = await one(
+      c,
+      `SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY d) AS med FROM (
+                                 SELECT branch_id, sum(quantity)::float / 28 AS d FROM sales_history WHERE variant_id = $1 AND sold_on >= (now() AT TIME ZONE 'Asia/Baku')::date - 28 GROUP BY branch_id) t`,
+      [b.variant_id],
+    );
+    const demand = peers?.med > 0 ? fc.perDay / peers.med : 1;
+    const price = Number(b.price);
+    const cost = Number(b.cost_price || b.purchase_price);
+    const margin = price > 0 ? (price - cost) / price : 0;
+    const inputs = {
+      urgency: b.days_left,
+      pressure: r3(pressure),
+      velocity: fc.velocityRatio,
+      demand: r3(demand),
+      margin: r3(margin),
+    };
+    const fz = infer(config, inputs);
+    const elasticity = estimateElasticity(sales);
+    const e = elasticity ?? DEFAULT_ELASTICITY;
+    const maxPct = Math.min(Number(b.max_pct), config.discountRange[1]);
+    const [lo, hi] = config.discountRange;
+    const target = fz.intensity < 0.1 ? 0 : Math.min(maxPct, lo + fz.intensity * (hi - lo));
+    let discountPct = 0;
+    let opt = evaluatePrices({
+      price,
+      cost,
+      stock: b.quantity_on_hand,
+      demandUnits: demandForBatch,
+      elasticity: e,
+      minPct: 0,
+      maxPct: 0,
+    });
+    if (target > 0) {
+      const windowLo = Math.max(lo, target - 10);
+      const windowHi = Math.max(windowLo, Math.min(maxPct, target + 10));
+      opt = evaluatePrices({
+        price,
+        cost,
+        stock: b.quantity_on_hand,
+        demandUnits: demandForBatch,
+        elasticity: e,
+        minPct: windowLo,
+        maxPct: windowHi,
+      });
+      // Guardrail: a discount is only proposed when it beats keeping the full price (sales + avoided waste).
+      discountPct = opt.best.discountPct;
+    }
+    const chosen =
+      discountPct === 0
+        ? opt.baseline
+        : (opt.candidates.find((x) => x.discountPct === discountPct) ?? opt.baseline);
+    const confidence: Analysis['confidence'] =
+      fc.historyDays >= 56 && elasticity !== null
+        ? 'high'
+        : fc.historyDays >= 21
+          ? 'medium'
+          : 'low';
+    const belowCost = chosen.price < cost;
+    const transfer = await this.transferCheck(
+      c,
+      b,
+      Math.max(0, Math.round(b.quantity_on_hand - demandForBatch)),
+    );
+    const reasons: string[] = fz.fired.slice(0, 3).map((f) => `${f.id}: ${f.note ?? f.then}`);
+    if (target > 0 && discountPct === 0)
+      reasons.push(
+        'Fuzzy rules suggest a discount, but no price in the window beats the full price: monitor',
+      );
+    if (elasticity === null)
+      reasons.push(
+        `Elasticity assumed ${DEFAULT_ELASTICITY} (not enough price variation in history)`,
+      );
+    if (belowCost) reasons.push('Proposed price is below cost: needs price.approve_below_cost');
+    if (transfer)
+      reasons.push(
+        `Transfer option: ${transfer.branchName} could sell about ${transfer.quantity} units`,
+      );
+    return {
+      batchId: b.id,
+      branchId: b.branch_id,
+      variantId: b.variant_id,
+      product: b.full_name,
+      imageUrl: b.image_url ?? null,
+      lot: b.lot_number,
+      daysLeft: b.days_left,
+      stock: b.quantity_on_hand,
+      price,
+      cost,
+      discountPct,
+      proposedPrice: chosen.price,
+      intensity: fz.intensity,
+      confidence,
+      belowCost,
+      expected: {
+        units: chosen.expectedUnits,
+        unsold: chosen.expectedUnsold,
+        revenue: chosen.revenue,
+        profit: chosen.profit,
+        baselineProfit: opt.baseline.profit,
+        waste: chosen.wasteLoss,
+      },
+      explanation: {
+        engine: config.version ?? `v${version}`,
+        inputs,
+        forecast: { ...fc, demandForBatch: r3(demandForBatch), stockAhead: ahead.q },
+        memberships: fz.memberships,
+        firedRules: fz.fired,
+        elasticity: { value: e, estimated: elasticity !== null },
+        fuzzyTargetPct: r3(target),
+        categoryMaxPct: Number(b.max_pct),
+        category: b.category,
+        optimiser: { baseline: opt.baseline, candidates: opt.candidates, chosen },
+        transfer,
+        reasons,
+      },
+    };
+  }
+
+  /** Another branch with spare demand for this product, after its own stock, net of an assumed transport cost. */
+  private async transferCheck(c: Tx, b: any, surplus: number) {
+    if (surplus < 5 || b.days_left < 3) return null;
+    const cands = await rows(
+      c,
+      `SELECT br.id, br.name, COALESCE(s.per_day, 0) AS per_day, COALESCE(st.q, 0) AS stock
+         FROM branches br
+         LEFT JOIN (SELECT branch_id, sum(quantity)::float / 28 AS per_day FROM sales_history WHERE variant_id = $2 AND sold_on >= (now() AT TIME ZONE 'Asia/Baku')::date - 28 GROUP BY branch_id) s ON s.branch_id = br.id
+         LEFT JOIN (SELECT branch_id, sum(quantity_on_hand)::int AS q FROM sellable_batches WHERE variant_id = $2 GROUP BY branch_id) st ON st.branch_id = br.id
+        WHERE br.id <> $1 AND br.status = 'active' AND br.deleted_at IS NULL`,
+      [b.branch_id, b.variant_id],
+    );
+    let best: any = null;
+    for (const x of cands) {
+      const room = Math.floor(x.per_day * (b.days_left - 1) - x.stock);
+      const qty = Math.min(surplus, room);
+      if (qty >= 5 && (!best || qty > best.quantity))
+        best = { branchId: x.id, branchName: x.name, quantity: qty, perDay: r3(x.per_day) };
+    }
+    if (!best) return null;
+    const transportCost = 500; // 5 AZN assumed per transfer until the company configures a value
+    const gain = Math.round(
+      best.quantity * Number(b.cost_price || b.purchase_price) - transportCost,
+    );
+    return gain > 0 ? { ...best, transportCostAssumed: transportCost, expectedGain: gain } : null;
+  }
+
+  async store(
+    c: Tx,
+    companyId: string,
+    a: Analysis,
+    campaignId: string | null = null,
+  ): Promise<string> {
+    await c.query(
+      `UPDATE discount_proposals SET status = 'superseded' WHERE batch_id = $1 AND status = 'proposed'`,
+      [a.batchId],
+    );
+    const r = await one(
+      c,
+      `INSERT INTO discount_proposals (company_id, branch_id, batch_id, variant_id, campaign_id, current_price, proposed_price, discount_pct, intensity, confidence, below_cost,
+                                       expected_units, expected_unsold, expected_revenue, expected_profit, baseline_profit, expected_waste, explanation, engine_version)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19) RETURNING id`,
+      [
+        companyId,
+        a.branchId,
+        a.batchId,
+        a.variantId,
+        campaignId,
+        a.price,
+        a.proposedPrice,
+        a.discountPct,
+        a.intensity,
+        a.confidence,
+        a.belowCost,
+        a.expected.units,
+        a.expected.unsold,
+        a.expected.revenue,
+        a.expected.profit,
+        a.expected.baselineProfit,
+        a.expected.waste,
+        JSON.stringify(a.explanation),
+        String(a.explanation.engine),
+      ],
+    );
+    return r.id;
+  }
+
+  /** Analyses every sellable batch near expiry in scope and stores a proposal where a discount is advised. */
+  run(u: AuthUser, q: { branchId?: string; groupId?: string }) {
+    const branch = scopedBranch(u, q.branchId);
+    return this.db.tx(u, async (c) => {
+      const cfg = await this.activeConfig(c, u.companyId!);
+      const batches = await rows(
+        c,
+        `SELECT sb.id FROM sellable_batches sb JOIN product_variants v ON v.id = sb.variant_id JOIN products p ON p.id = v.product_id
+          WHERE ($1::uuid IS NULL OR sb.branch_id = $1) AND ($2::uuid IS NULL OR p.group_id = $2)
+            AND sb.expires_on - (now() AT TIME ZONE 'Asia/Baku')::date <= $3
+            AND NOT EXISTS (SELECT 1 FROM discount_proposals dp WHERE dp.batch_id = sb.id AND dp.status = 'approved')
+          ORDER BY sb.expires_on`,
+        [branch, q.groupId || null, ANALYSE_WITHIN_DAYS],
+      );
+      let proposed = 0;
+      let monitored = 0;
+      for (const { id } of batches) {
+        const a = await this.analyse(c, u.companyId!, id, cfg);
+        if (!a) continue;
+        if (a.discountPct > 0) {
+          await this.store(c, u.companyId!, a);
+          proposed++;
+        } else {
+          // Conditions changed: an older open proposal for this batch no longer holds.
+          await c.query(
+            `UPDATE discount_proposals SET status = 'superseded' WHERE batch_id = $1 AND status = 'proposed'`,
+            [id],
+          );
+          monitored++;
+        }
+      }
+      if (proposed > 0)
+        await this.notify.toPermission(
+          c,
+          u.companyId!,
+          'discount.approve',
+          {
+            kind: 'ai_proposals',
+            title: `AI: ${proposed} yeni endirim təklifi / new discount proposals`,
+            link: '/discounts',
+          },
+          branch,
+        );
+      await this.audit.record(c, {
+        companyId: u.companyId,
+        branchId: branch,
+        actorUserId: u.id,
+        action: 'ai.run',
+        entityType: 'discount_proposal',
+        metadata: { analysed: batches.length, proposed, monitored },
+      });
+      return { analysed: batches.length, proposed, monitored };
+    });
+  }
+
+  /** Read-only simulation for one batch (nothing stored). */
+  simulate(u: AuthUser, batchId: string) {
+    return this.db.tx(u, async (c) => {
+      const b = await one(c, `SELECT branch_id FROM product_batches WHERE id = $1`, [batchId]);
+      if (!b) throw new NotFoundException();
+      assertBranchAccess(u, b.branch_id);
+      const a = await this.analyse(c, u.companyId!, batchId);
+      if (!a)
+        throw new BadRequestException('This batch is not sellable (expired, empty or blocked)');
+      return a;
+    });
+  }
+
+  proposals(u: AuthUser, q: { status?: string; branchId?: string }) {
+    const branch = scopedBranch(u, q.branchId);
+    return this.db.tx(u, (c) =>
+      rows(
+        c,
+        `SELECT dp.id, dp.batch_id, dp.branch_id, br.name AS branch_name, dp.variant_id, v.full_name, v.sku, pb.lot_number, pb.expires_on, pb.quantity_on_hand,
+                (pb.expires_on - (now() AT TIME ZONE 'Asia/Baku')::date) AS days_left, g.name AS group_name,
+                dp.current_price, dp.proposed_price, dp.discount_pct::float, dp.intensity::float, dp.confidence, dp.below_cost,
+                COALESCE(NULLIF(v.cost_price, 0), pb.purchase_price, 0) AS cost_price, ${imageExpr('v')} AS image_url,
+                dp.expected_units::float, dp.expected_unsold::float, dp.expected_revenue, dp.expected_profit, dp.baseline_profit, dp.expected_waste,
+                dp.explanation, dp.status, dp.campaign_id, dp.created_at, dp.decided_at, d.full_name AS decided_name, dp.decision_note
+           FROM discount_proposals dp JOIN product_batches pb ON pb.id = dp.batch_id JOIN branches br ON br.id = dp.branch_id
+           JOIN product_variants v ON v.id = dp.variant_id JOIN products p ON p.id = v.product_id JOIN product_groups g ON g.id = p.group_id
+           LEFT JOIN users d ON d.id = dp.decided_by
+          WHERE ($1::text IS NULL OR dp.status = $1) AND ($2::uuid IS NULL OR dp.branch_id = $2)
+          ORDER BY (dp.status = 'proposed') DESC, pb.expires_on, dp.created_at DESC LIMIT 500`,
+        [q.status || null, branch],
+      ),
+    );
+  }
+
+  /** Approving puts the discounted price live for this batch only, until it expires. */
+  async applyApproval(c: Tx, u: AuthUser, p: any, source: 'manual' | 'campaign') {
+    if (p.below_cost && !u.permissions.has('price.approve_below_cost'))
+      throw new ForbiddenException({
+        message: 'Price below cost needs price.approve_below_cost',
+        missing: ['price.approve_below_cost'],
+      });
+    await c.query(
+      `UPDATE discount_proposals SET status = 'approved', decided_by = $2, decided_at = now(), valid_from = now(),
+              valid_to = ((SELECT expires_on FROM product_batches WHERE id = batch_id)::timestamp AT TIME ZONE 'Asia/Baku') WHERE id = $1`,
+      [p.id, u.id],
+    );
+    await c.query(
+      `UPDATE product_batches SET status = 'discounted' WHERE id = $1 AND status = 'active'`,
+      [p.batch_id],
+    );
+    await c.query(
+      `INSERT INTO price_history (company_id, branch_id, variant_id, price, source, campaign_id, changed_by) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [p.company_id, p.branch_id, p.variant_id, p.proposed_price, source, p.campaign_id, u.id],
+    );
+  }
+
+  decide(u: AuthUser, id: string, decision: 'approved' | 'rejected', note: string | null) {
+    return this.db.tx(u, async (c) => {
+      const p = await one(
+        c,
+        `SELECT dp.*, (pb.expires_on - (now() AT TIME ZONE 'Asia/Baku')::date) AS days_left FROM discount_proposals dp JOIN product_batches pb ON pb.id = dp.batch_id WHERE dp.id = $1 FOR UPDATE OF dp`,
+        [id],
+      );
+      if (!p) throw new NotFoundException();
+      assertBranchAccess(u, p.branch_id);
+      if (p.status !== 'proposed') throw new BadRequestException(`Already ${p.status}`);
+      if (decision === 'approved') {
+        if (p.days_left <= 0) throw new BadRequestException('Batch has expired');
+        await this.applyApproval(c, u, p, 'manual');
+      } else {
+        await c.query(
+          `UPDATE discount_proposals SET status = 'rejected', decided_by = $2, decided_at = now(), decision_note = $3 WHERE id = $1`,
+          [id, u.id, note],
+        );
+      }
+      if (note && decision === 'approved')
+        await c.query(`UPDATE discount_proposals SET decision_note = $2 WHERE id = $1`, [id, note]);
+      await this.audit.record(c, {
+        companyId: u.companyId,
+        branchId: p.branch_id,
+        actorUserId: u.id,
+        action: `discount.${decision}`,
+        entityType: 'discount_proposal',
+        entityId: id,
+        after: { pct: Number(p.discount_pct), price: Number(p.proposed_price) },
+        metadata: { note },
+      });
+      return { ok: true, status: decision };
+    });
+  }
+
+  /** Ends an approved discount early: the batch goes back to its normal price. */
+  endDiscount(u: AuthUser, id: string) {
+    return this.db.tx(u, async (c) => {
+      const p = await one(c, `SELECT * FROM discount_proposals WHERE id = $1 FOR UPDATE`, [id]);
+      if (!p) throw new NotFoundException();
+      assertBranchAccess(u, p.branch_id);
+      if (p.status !== 'approved')
+        throw new BadRequestException('Only an approved discount can be ended');
+      await c.query(
+        `UPDATE discount_proposals SET valid_to = now(), status = 'expired' WHERE id = $1`,
+        [id],
+      );
+      await c.query(
+        `UPDATE product_batches SET status = 'active' WHERE id = $1 AND status = 'discounted'`,
+        [p.batch_id],
+      );
+      await c.query(`UPDATE campaign_items SET status = 'removed' WHERE proposal_id = $1`, [id]);
+      await c.query(
+        `INSERT INTO price_history (company_id, branch_id, variant_id, price, source, changed_by) VALUES ($1, $2, $3, $4, 'manual', $5)`,
+        [p.company_id, p.branch_id, p.variant_id, p.current_price, u.id],
+      );
+      await this.audit.record(c, {
+        companyId: u.companyId,
+        branchId: p.branch_id,
+        actorUserId: u.id,
+        action: 'discount.ended',
+        entityType: 'discount_proposal',
+        entityId: id,
+      });
+      return { ok: true };
+    });
+  }
+}
+
+function validateConfig(cfg: FuzzyConfig) {
+  if (!cfg?.inputs || !cfg.output || !Array.isArray(cfg.rules))
+    throw new BadRequestException('Config needs inputs, output and rules');
+  const [lo, hi] = cfg.discountRange ?? [];
+  if (!(lo >= 0 && hi <= 90 && lo < hi))
+    throw new BadRequestException('discountRange must be within 0..90 with min < max');
+  for (const r of cfg.rules) {
+    if (!(r.then in cfg.output))
+      throw new BadRequestException(`Rule ${r.id}: unknown output ${r.then}`);
+    for (const [input, cats] of Object.entries(r.if)) {
+      const sets = (cfg.inputs as any)[input];
+      if (!sets) throw new BadRequestException(`Rule ${r.id}: unknown input ${input}`);
+      for (const cat of cats as string[])
+        if (!(cat in sets))
+          throw new BadRequestException(`Rule ${r.id}: unknown set ${input}.${cat}`);
+    }
+  }
+}
+
+const r3 = (n: number) => Math.round(n * 1000) / 1000;

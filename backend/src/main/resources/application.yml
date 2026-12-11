@@ -1,0 +1,82 @@
+server:
+  port: ${BACKEND_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+spring:
+  application:
+    name: market-ai-backend
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:marketai}
+    username: ${POSTGRES_USER:marketai}
+    password: ${POSTGRES_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Schema is owned by Flyway; the Testcontainers integration test runs with ddl-auto=validate.
+      ddl-auto: none
+    properties:
+      hibernate:
+        jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+    locations: ${FLYWAY_LOCATIONS:classpath:db/migration}
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
+
+management:
+  endpoints.web.exposure.include: health
+  health.mail.enabled: false
+
+app:
+  jwt:
+    # REQUIRED: at least 32 characters. Never commit a real secret.
+    secret: ${JWT_SECRET:}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:480}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  auth:
+    registration-enabled: ${REGISTRATION_ENABLED:true}
+    # When no SMTP server is configured the reset link is logged; set true ONLY for local demos
+    expose-reset-token: ${EXPOSE_RESET_TOKEN:false}
+    mail-from: ${MAIL_FROM:no-reply@market-ai.local}
+  ml:
+    base-url: ${ML_SERVICE_URL:http://localhost:8000}
+    internal-api-key: ${ML_INTERNAL_API_KEY:}
+    timeout-seconds: ${ML_TIMEOUT_SECONDS:120}
+    auto-train-on-startup: ${ML_AUTO_TRAIN_ON_STARTUP:true}
+  demo:
+    enabled: ${MARKETAI_DEMO_DATA:false}
+    admin-email: ${DEMO_ADMIN_EMAIL:admin@market-ai.local}
+    admin-password: ${DEMO_ADMIN_PASSWORD:}
+    manager-email: ${DEMO_MANAGER_EMAIL:manager@market-ai.local}
+    manager-password: ${DEMO_MANAGER_PASSWORD:}
+    staff-email: ${DEMO_STAFF_EMAIL:staff@market-ai.local}
+    staff-password: ${DEMO_STAFF_PASSWORD:}
+  bootstrap-admin:
+    email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+  uploads-dir: ${UPLOADS_DIR:./uploads}
+  boycott:
+    # Optional JSON feed maintained by your organisation (see README "Boycott feed format").
+    feed-url: ${BOYCOTT_FEED_URL:}
+    feed-token: ${BOYCOTT_FEED_TOKEN:}
+  competitor:
+    # Optional: comma separated "Retailer Name|https://feed.url|optionalBearerToken"
+    feeds: ${COMPETITOR_FEEDS:}
+
+logging:
+  level:
+    com.marketai: INFO

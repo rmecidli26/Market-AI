@@ -1,0 +1,36 @@
+import { createParamDecorator, type ExecutionContext, SetMetadata } from '@nestjs/common';
+
+export interface AuthUser {
+  id: string;
+  sessionId: string;
+  accountCode: string;
+  fullName: string;
+  email: string;
+  companyId: string | null;
+  branchId: string | null;
+  role: string;
+  scope: 'platform' | 'company' | 'branch';
+  permissions: Set<string>;
+  theme: string;
+  locale: string | null;
+  mustChangePassword: boolean;
+  companyName: string | null;
+  branchName: string | null;
+}
+
+export const PUBLIC_KEY = 'market-ai:public';
+export const PERMISSIONS_KEY = 'market-ai:permissions';
+
+/** Endpoint needs no session (login, health, public customer pages). */
+export const Public = () => SetMetadata(PUBLIC_KEY, true);
+
+/** Every listed permission is required. Checked by the global AuthGuard on the server. */
+export const RequirePermissions = (...permissions: string[]) => SetMetadata(PERMISSIONS_KEY, permissions);
+
+export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext): AuthUser => {
+  return ctx.switchToHttp().getRequest().user;
+});
+
+export function isBranchScoped(u: AuthUser): boolean {
+  return u.scope === 'branch';
+}

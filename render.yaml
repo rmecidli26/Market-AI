@@ -1,0 +1,42 @@
+# Render Blueprint for the Market AI API (https://render.com/docs/blueprint-spec).
+# Render → New → Blueprint → pick this repository. Fill in the values marked sync: false when asked.
+# The console (apps/console) is deployed on Vercel; see docs/deploy-online.md.
+services:
+  - type: web
+    name: market-ai-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npx pnpm@10.28.0 install --frozen-lockfile --prod=false && npx pnpm@10.28.0 run build:api
+    # Applies new database migrations, then starts the API.
+    startCommand: cd apps/api && node dist/database/migrate.cli.js && node dist/main.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false # Neon connection string of the market_ai_app role, ending in ?sslmode=require
+      - key: APP_SECRET
+        generateValue: true
+      - key: CONSOLE_ORIGIN
+        sync: false # the Vercel address, e.g. https://market-ai.vercel.app
+      - key: TRUST_PROXY
+        value: "2"
+      - key: SMTP_HOST
+        value: smtp-relay.brevo.com
+      - key: SMTP_PORT
+        value: "2525" # Render free plan blocks 25, 465 and 587
+      - key: SMTP_SECURE
+        value: "false"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false # e.g. Market AI <your-verified-sender@gmail.com>
+      - key: OPEN_LOGIN
+        value: "false" # "true" = anyone can sign in with any email (trial only, never with real data)
+      - key: DEMO_SHOW_OTP_IN_LOGS
+        value: "false"

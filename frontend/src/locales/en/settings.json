@@ -1,0 +1,16 @@
+{
+ "settings": {
+  "title": "Settings",
+  "key": "Setting",
+  "value": "Value",
+  "adminOnly": "Admin only",
+  "help": "Discount limits and cost floor are enforced on the server for every recommendation and approval."
+ },
+ "users": {
+  "title": "Users",
+  "new": "New user",
+  "role": "Role",
+  "enabled": "Enabled",
+  "lastLogin": "Last login"
+ }
+}

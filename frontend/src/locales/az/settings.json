@@ -1,0 +1,16 @@
+{
+ "settings": {
+  "title": "Tənzimləmələr",
+  "key": "Parametr",
+  "value": "Dəyər",
+  "adminOnly": "Yalnız admin",
+  "help": "Endirim limitləri və maya dəyəri həddi hər tövsiyə və təsdiq üçün serverdə tətbiq edilir."
+ },
+ "users": {
+  "title": "İstifadəçilər",
+  "new": "Yeni istifadəçi",
+  "role": "Rol",
+  "enabled": "Aktiv",
+  "lastLogin": "Son giriş"
+ }
+}

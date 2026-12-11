@@ -1,0 +1,69 @@
+# Real market məlumatları (demo baza)
+
+`pnpm db:seed:demo` bazaya real supermarket kimi görünən nümunə məlumat yükləyir.
+
+## Bazada nə var
+
+| | |
+|---|---|
+| Filiallar | 5: Nərimanov, Yasamal, Sumqayıt, Xətai, Gənclik |
+| Məhsullar | 234 məhsul, 26 qrup. Kateqoriyalar ağac kimidir: 8 əsas kateqoriya və 25 alt kateqoriya (məsələn Bakaleya → Bitki yağları, Düyü-makaron, Çay, Qəhvə, Şəkər, Konservlər; Süd məhsulları və yumurta → Süd və kefir, Qatıq və ayran, Kəsmik və xama, Pendir, Kərə yağı, Yumurta). Məhsul alt kateqoriyaya bağlanır |
+| SKU | Oxunaqlı kod: marka + ad + ölçü, məsələn `FINAL-GUNEBAXAN-YAGI-1L`, `COCA-COLA-ZERO-2L` |
+| Qiymətlər | Rəf qiymətləri iki marketin Wolt-dakı kataloqundan götürülüb (Bakı, noyabr–dekabr 2026): **Araz Supermarket** (süd, çörək, içkilər, ət, meyvə, bakaleya, şirniyyat) və **Bravo Supermarket, Globus Center** (kərə yağı, kolbasa, tərəvəz, qəhvə, konserv, dondurulmuş məhsullar, yarımfabrikatlar). Aksiyada olan məhsullarda köhnə (üstündən xətt çəkilmiş) qiymət də istifadə olunub. Hər qrupun mənbəyi `apps/api/src/database/market-catalog.ts` faylında yazılıb |
+| Qiymət tarixçəsi | 3 ay (90 gün): bəzi məhsullarda qiymət artımı (4–11%), keçmiş endirim dövrləri (10–20%, 4–8 gün) və bugünkü aksiyalar |
+| Satışlar | 90 günlük gün-gün satış, təxminən 105 000 sətir: həftə sonu artımı, endirim günlərində satış artımı, dekabrda bayram artımı. Hər satışda həmin günün maya dəyəri saxlanılır (qiymət artımından əvvəlki satışlarda maya da aşağı idi) |
+| Maya tarixçəsi | `cost_history` cədvəli: məhsulun mayası hər dəyişəndə köhnəsi tarixi ilə qalır (trigger yazır, ona görə import, ekran və SQL dəyişiklikləri hamısı düşür) |
+| Stok | Hər filialda hər məhsul üçün 2 partiya. Tez xarab olan məhsullarda biri son tarixə yaxındır, AI endirim təklifləri buradan çıxır |
+
+**Nəyi bilmək lazımdır:** qiymətlər realdır, amma maya dəyəri kateqoriyanın adi marjasına görə təxmini hesablanıb (məsələn süd ~24%, içkilər ~28–30%, meyvə ~36%). Barkodlar real deyil (mağazadaxili 2xx kodları). Satış, stok və tarixçə yaradılmış nümunədir, marketlərin öz biznes məlumatı deyil. Şirkət adı "DEMO Market (demo data)" olaraq qalır.
+
+## Lokal bazaya yükləmək
+
+Boş bazaya:
+
+```powershell
+pnpm db:migrate
+pnpm db:seed:demo
+```
+
+Bazada artıq köhnə 12 məhsullu demo varsa, yeni kataloq onun üstünə yazılmır. Ən sadə yol bazanı yenidən yaratmaqdır. pgAdmin-də `postgres` bazasında Query Tool açıb işlədin:
+
+```sql
+DROP DATABASE market_ai WITH (FORCE);
+CREATE DATABASE market_ai OWNER market_ai_app;
+```
+
+Sonra yuxarıdakı iki əmri işlədin.
+
+## Neon-a yükləmək
+
+Eyni əmrlər, sadəcə `DATABASE_URL` Neon-u göstərir (PowerShell):
+
+```powershell
+$env:DATABASE_URL="postgresql://market_ai_app:SIFRE@HOST/market_ai?sslmode=require"
+pnpm db:migrate
+pnpm db:seed:demo
+```
+
+Yükləmə toplu (bulk) yazır, ona görə Neon-a da təxminən bir dəqiqəyə gedir. Neon-a qoşulmaq və pgAdmin 4 üçün addım-addım: `docs/neon-pgadmin.md`.
+
+## Yeni məlumat əlavə etmək (Excel, CSV, SQL)
+
+**Məhsullar → Import / Export** səhifəsində 4 növ var. Hər birinin nümunə faylını (xlsx, csv, sql) həmin səhifədən endirmək olar:
+
+- **Məhsullar (kataloq):** yeni məhsul və ya qiymət/məlumat dəyişikliyi.
+- **Partiyalar (stok):** yeni gələn mal, son tarix, say.
+- **Satış tarixçəsi:** gün-gün satış. Bunun üçün ayrıca, daha sadə səhifə də var: **Məhsullar → Satış yüklə** (aşağıda).
+- **Qiymət tarixçəsi (yeni):** `sku`, `price`, `valid_from` (və istəyə görə `branch_code`). Keçmiş tarixlər tarixçəni doldurur, ən yeni tarix rəf qiyməti olur.
+
+Fayl əvvəlcə yoxlanılır (səhv sətirlər göstərilir), "Təsdiqlə" düyməsindən sonra bazaya yazılır. Sistem Neon-a qoşulubsa, məlumat birbaşa Neon-a düşür, ayrıca bir şey etmək lazım deyil. SQL faylı icra olunmur: yalnız `INSERT INTO products|batches|sales|prices (...) VALUES (...)` sətirləri məlumat kimi oxunur.
+
+## Satış yüklə (kassa sistemi olmadan)
+
+Kassa (POS) qoşulmayıbsa, satışlar **Məhsullar → Satış yüklə** səhifəsindən CSV və ya Excel ilə gəlir:
+
+1. Şablonu endirin (`.csv` və ya `.xlsx`). Sütunlar: `branch_code`, `sku` və ya `barcode`, `sold_on`, `quantity`, `unit_price`, istəyə görə `discount` və `unit_cost`.
+2. Faylı seçib **Yoxla** basın. Səhv sətirlər (tapılmayan SKU, səhv tarix) göstərilir, bazaya heç nə yazılmır. Eyni zamanda həmin dövr üçün bazada indi olan rəqəmlər görünür.
+3. **Satışları yüklə** basın. Səhifə həmin dövr üçün satış, gəlir, mənfəət və marjanın necə dəyişdiyini (əvvəl → sonra) və hansı məhsulların dəyişdiyini göstərir.
+
+Eyni filial, məhsul və gün yenidən yüklənsə, köhnə sətir əvəz olunur, iki dəfə sayılmır. Yeni satışlar Dashboard və Ətraflı analizdə dərhal görünür; proqnoz və endirim təklifləri növbəti AI analizində yenilənir.

@@ -1,0 +1,25 @@
+# Local development services only. Credentials here are local placeholders, not production secrets.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-change-me}
+    ports: ['5432:5432']
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      retries: 10
+  redis:
+    image: redis:7
+    ports: ['6379:6379']
+  mailpit:
+    # Catches all outgoing email locally; UI at http://localhost:8025
+    image: axllent/mailpit
+    ports: ['1025:1025', '8025:8025']
+volumes:
+  pgdata:
