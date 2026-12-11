@@ -21,11 +21,22 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
   const [info, setInfo] = useState<string | null>(null);
   const [home, setHome] = useState('/dashboard');
 
-  const [open, setOpen] = useState(false);
+  // null = still asking the server which sign-in it uses (a sleeping free server can take a minute).
+  const [open, setOpen] = useState<boolean | null>(null);
   useEffect(() => {
-    api<{ openLogin: boolean }>('/auth/config')
-      .then((c) => setOpen(!!c.openLogin))
-      .catch(() => undefined);
+    let stop = false;
+    const ask = (tries: number) =>
+      api<{ openLogin: boolean }>('/auth/config')
+        .then((c) => !stop && setOpen(!!c.openLogin))
+        .catch(() => {
+          if (stop) return;
+          if (tries > 0) setTimeout(() => ask(tries - 1), 4000);
+          else setOpen(false);
+        });
+    ask(30);
+    return () => {
+      stop = true;
+    };
   }, []);
   useEffect(() => {
     // Already signed in? Go straight in.
@@ -145,7 +156,11 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
                   required
                 />
               </label>
-              {open ? (
+              {open === null ? (
+                <div className="notice small row">
+                  <span className="spin" /> {t('auth.connecting')}
+                </div>
+              ) : open ? (
                 <div className="notice warn small">{t('auth.openLogin')}</div>
               ) : (
                 <label className="field">
@@ -159,7 +174,7 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
                   />
                 </label>
               )}
-              <button className="btn primary" disabled={busy}>
+              <button className="btn primary" disabled={busy || open === null}>
                 {busy ? <span className="spin" /> : t('auth.continue')}
               </button>
               <div className="small faint row">

@@ -18,6 +18,7 @@ const T = {
   'nav.approvals': ['Təsdiqlər', 'Approvals', 'Согласования'],
   'nav.branches': ['Filiallar', 'Branches', 'Филиалы'],
   'nav.analytics': ['Analitika və hesabatlar', 'Analytics & reports', 'Аналитика и отчёты'],
+  'auth.connecting': ['Serverə qoşulur… (pulsuz server yatıbsa, 1 dəqiqəyə qədər çəkə bilər)', 'Connecting to the server… (a sleeping free server can take up to a minute)', 'Connecting to the server…'],
   'nav.sales': ['Satış yüklə', 'Upload sales', 'Upload sales'],
   'sl.title': ['Satış yüklə', 'Upload sales', 'Upload sales'],
   'sl.sub': ['Kassa sistemi qoşulmayıb: gündəlik satışları CSV və ya Excel faylı ilə yükləyin. Eyni filial, məhsul və gün yenidən yüklənsə, köhnəsi əvəz olunur, iki dəfə sayılmır.', 'No POS is connected: upload daily sales as a CSV or Excel file. Uploading the same branch, product and day again replaces it instead of counting twice.', 'No POS is connected: upload daily sales as a CSV or Excel file. Uploading the same branch, product and day again replaces it instead of counting twice.'],
