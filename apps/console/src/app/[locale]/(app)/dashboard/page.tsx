@@ -126,7 +126,13 @@ export default function Dashboard() {
   const rev = data.series.map((s: any) => Number(s.revenue) / 100);
   const revPrev = data.seriesPrev.map((s: any) => Number(s.revenue) / 100);
   const units = data.series.map((s: any) => s.units);
-  const half = data.daily.length / 2;
+  // daily covers the previous period and the current one (2 × days); the second half is the current period.
+  const half = Math.floor(data.daily.length / 2);
+  const nowDays = data.daily.slice(half);
+  // Older API without these columns: fall back to the sales line rather than drawing nothing.
+  const stockLine = nowDays[0]?.stock_end !== undefined ? nowDays.map((d: any) => Number(d.stock_end)) : units;
+  const offersLine = nowDays[0]?.proposals !== undefined ? nowDays.map((d: any) => Number(d.proposals)) : rev.slice(-12);
+  const protectedLine = nowDays[0]?.protected !== undefined ? nowDays.map((d: any) => Number(d.protected)) : null;
   const profitNow = data.daily.slice(half).map((d: any) => Number(d.profit));
   const profitPrev = data.daily.slice(0, half).map((d: any) => Number(d.profit));
   const wasteNow = data.daily.slice(half).map((d: any) => Number(d.waste));
@@ -201,7 +207,7 @@ export default function Dashboard() {
           value={data.stock.units.toLocaleString('en-US')}
           unit={t('dash.units')}
           delta={stockDelta}
-          spark={units}
+          spark={stockLine}
           bars
         />
         <KTile
@@ -210,7 +216,7 @@ export default function Dashboard() {
           label={t('dash.offers')}
           value={String(data.proposalsTrend.now)}
           delta={offersDelta}
-          spark={rev.slice(-12)}
+          spark={offersLine}
         />
         <KTile
           icon="shieldcheck"
@@ -218,7 +224,7 @@ export default function Dashboard() {
           value={whole(data.discounts.protected_profit)}
           unit="AZN"
           delta={protectedDelta}
-          spark={profitNow}
+          spark={protectedLine ?? profitNow}
           bars
         />
       </div>

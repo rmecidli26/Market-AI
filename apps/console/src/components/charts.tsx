@@ -16,6 +16,18 @@ function useWidth<T extends HTMLElement>(fallback = 600) {
   return [ref, w] as const;
 }
 
+/** A safe number: API values may arrive as strings (bigint) or be null; anything else becomes 0. */
+const num = (v: unknown): number => {
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+const clean = (values: readonly unknown[] | undefined) => (values ?? []).map(num);
+
+/** An id usable inside url(#…): React's useId may contain ':' or '«»'. */
+function useSvgId() {
+  return useId().replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
 /** 1, 2, 2.5 or 5 × 10^n: round steps for axis ticks. */
 function niceStep(v: number): number {
   if (!(v > 0)) return 1;
@@ -73,10 +85,10 @@ export function AreaChart({
   format?: (n: number) => string;
   tip?: (i: number) => ReactNode;
 }) {
-  const id = useId().replace(/:/g, '');
+  const id = useSvgId();
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const all: Series[] = series ?? [{ label: '', values: values ?? [] }];
+  const all: Series[] = (series ?? [{ label: '', values: values ?? [] }]).map((s) => ({ ...s, values: clean(s.values) }));
   const n = Math.max(0, ...all.map((s) => s.values.length));
   const h = height;
   const pad = { l: 44, r: 10, t: 14, b: 26 };
@@ -89,7 +101,8 @@ export function AreaChart({
   const x = (i: number) => pad.l + (i * (w - pad.l - pad.r)) / Math.max(1, n - 1);
   const y = (v: number) => h - pad.b - ((v - min) / (max - min || 1)) * (h - pad.t - pad.b);
   const ticks: number[] = [];
-  for (let v = min; v <= max + tickStep / 2; v += tickStep) ticks.push(v);
+  // Counted in whole steps, so 0.1 + 0.2 style rounding never adds an extra or odd-looking tick.
+  for (let k = 0; min + k * tickStep <= max + tickStep / 2; k++) ticks.push(+(min + k * tickStep).toPrecision(12));
   const step = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(w / 110))));
   const onMove = (e: React.MouseEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -146,6 +159,9 @@ export function AreaChart({
         )}
         {[...all].reverse().map((s, ri) => {
           const si = all.length - 1 - ri;
+          const color0 = s.color ?? (si === 0 ? 'var(--c1)' : 'var(--c2)');
+          // A single day has no line to draw: show it as a dot.
+          if (s.values.length === 1) return <circle key={s.label + si} cx={x(0)} cy={y(s.values[0]!)} r={4} fill={color0} />;
           if (s.values.length < 2) return null;
           const pts = s.values.map((v, i) => [x(i), y(v)] as const);
           const line = stepped ? pts.reduce((d, [px, py], i) => (i === 0 ? `M${px},${py}` : `${d} H${px} V${py}`), '') : smooth(pts);
@@ -200,7 +216,7 @@ export function AreaChart({
           className="chart-tip"
           style={{
             left: Math.min(w - 70, Math.max(70, x(hover))),
-            top: y(Math.max(...all.map((s) => s.values[hover] ?? 0))),
+            top: y(Math.max(...all.map((s) => s.values[hover] ?? min))),
           }}
         >
           {tip ? (
@@ -208,7 +224,7 @@ export function AreaChart({
           ) : (
             <>
               {labels?.[hover] && <div className="muted">{labels[hover]}</div>}
-              {all.map((s, si) => (
+              {all.map((s, si) => s.values[hover] === undefined ? null : (
                 <b key={si} style={{ fontSize: si ? 12 : 14 }}>
                   <i
                     style={{
@@ -242,6 +258,8 @@ export function Donut({
   size?: number;
   center?: ReactNode;
 }) {
+  // Negative or broken values (e.g. a returns-heavy group) cannot be a slice of a ring.
+  parts = parts.map((p) => ({ ...p, value: Math.max(0, num(p.value)) }));
   const total = parts.reduce((a, p) => a + p.value, 0) || 1;
   const r = 52;
   const c = 2 * Math.PI * r;
@@ -253,16 +271,17 @@ export function Donut({
           <circle cx="70" cy="70" r={r} fill="none" stroke="var(--grid)" strokeWidth="22" />
           {parts.map((p, i) => {
             const len = (p.value / total) * c;
+            if (len <= 0) return null;
             const el = (
               <circle
-                key={p.label}
+                key={i}
                 cx="70"
                 cy="70"
                 r={r}
                 fill="none"
                 stroke={PALETTE[i % PALETTE.length]}
                 strokeWidth="22"
-                strokeDasharray={`${Math.max(0, len - 1.2)} ${c - len + 1.2}`}
+                strokeDasharray={`${Math.max(0, len - (len > 2.4 ? 1.2 : 0))} ${c}`}
                 strokeDashoffset={-acc}
                 transform="rotate(-90 70 70)"
               />
@@ -290,7 +309,7 @@ export function Donut({
       </div>
       <div className="chart-legend" style={{ minWidth: 0, flex: 1 }}>
         {parts.map((p, i) => (
-          <div key={p.label}>
+          <div key={i}>
             <i style={{ background: PALETTE[i % PALETTE.length] }} />
             <span
               style={{
@@ -331,13 +350,15 @@ export function Sparkline({
   className?: string;
   style?: React.CSSProperties;
 }) {
-  const id = useId().replace(/:/g, '');
-  const v0 = bucket(values, bars ? 8 : 10);
-  const v = v0.length > 1 ? v0 : [0, 0];
-  const max = Math.max(...v) || 1;
-  const min = Math.min(...v);
+  const id = useSvgId();
+  const v0 = bucket(clean(values), bars ? 8 : 10);
+  const v = v0.length > 1 ? v0 : v0.length === 1 ? [v0[0]!, v0[0]!] : [0, 0];
+  // Bars start at zero (a bar's height is its amount); lines use the full height for the shape.
+  const min = bars ? Math.min(0, ...v) : Math.min(...v);
+  const max = Math.max(...v);
   const x = (i: number) => (i * width) / (v.length - 1);
-  const y = (n: number) => height - 4 - ((n - min) / (max - min || 1)) * (height - 10);
+  // A flat series (all equal) sits in the middle instead of on the floor.
+  const y = (n: number) => (max === min ? height / 2 : height - 4 - ((n - min) / (max - min)) * (height - 10));
   if (bars) {
     const bw = width / v.length;
     return (
@@ -355,8 +376,8 @@ export function Sparkline({
             key={i}
             x={i * bw + bw * 0.18}
             width={bw * 0.64}
-            y={y(n)}
-            height={height - y(n)}
+            y={max === min ? height - 4 : y(n)}
+            height={max === min ? 4 : height - y(n)}
             rx={2}
             fill={color}
             opacity={0.35 + (0.6 * i) / v.length}
@@ -395,12 +416,12 @@ export function Bars({
   rows: { label: string; value: number }[];
   format?: (n: number) => string;
 }) {
-  const max = Math.max(1, ...rows.map((r) => r.value));
+  const max = Math.max(1, ...rows.map((r) => num(r.value)));
   return (
     <div className="stack">
-      {rows.map((r) => (
+      {rows.map((r, i) => (
         <div
-          key={r.label}
+          key={i}
           style={{
             display: 'grid',
             gridTemplateColumns: 'minmax(90px, 160px) 1fr auto',
@@ -415,9 +436,9 @@ export function Bars({
             {r.label}
           </span>
           <div className="bar">
-            <span style={{ width: `${(r.value / max) * 100}%` }} />
+            <span style={{ width: `${Math.max(0, Math.min(100, (num(r.value) / max) * 100))}%` }} />
           </div>
-          <b className="small nowrap">{format(r.value)}</b>
+          <b className="small nowrap">{format(num(r.value))}</b>
         </div>
       ))}
     </div>

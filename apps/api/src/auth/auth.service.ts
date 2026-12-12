@@ -32,6 +32,8 @@ export interface ClientInfo {
   userAgent: string | null;
 }
 
+const PASSWORD_NOT_SET = 'Bu hesab üçün hələ şifrə yaradılmayıb. Emailinizə kod göndərək, təsdiqləyib şifrənizi yaradın.';
+const ALREADY_HAS_PASSWORD = 'Bu hesabın artıq şifrəsi var: email və şifrə ilə daxil olun. Şifrəni unutmusunuzsa, admin İşçilər bölməsindən sıfırlasın.';
 const NOT_ALLOWED = 'Bu email üçün giriş icazəsi yoxdur. Adminə yazın: sizi İşçilər bölməsinə və ya access-emails.txt faylına əlavə etsin.';
 const GENERIC = 'Email / Account ID or password is incorrect';
 const CANNOT_SEND = 'The sign-in code could not be sent: email delivery is not working. Contact your administrator.';
@@ -175,6 +177,7 @@ export class AuthService {
   async emailLogin(
     identifier: string,
     info: ClientInfo,
+    opts: { activation?: boolean } = {},
   ): Promise<{ token: string; maskedEmail: string; otpExpiresInSec: number }> {
     if (!this.mail.configured && this.env.NODE_ENV === 'production' && !this.env.DEMO_SHOW_OTP_IN_LOGS) {
       throw new HttpException({ message: CANNOT_SEND }, HttpStatus.SERVICE_UNAVAILABLE);
@@ -191,6 +194,11 @@ export class AuthService {
       if (u.locked_until && new Date(u.locked_until) > new Date()) {
         await this.event(c, { userId: u.id, companyId: u.company_id, identifier: ident, event: 'locked' }, info);
         return { error: 'Account is temporarily locked after failed attempts. Try again later.', status: HttpStatus.LOCKED };
+      }
+      if (opts.activation) {
+        // First-password setup only: once a password exists, the emailed code alone never opens the account.
+        const p = await one(c, `SELECT password_hash IS NOT NULL AS has FROM users WHERE id = $1`, [u.id]);
+        if (p?.has) return { error: ALREADY_HAS_PASSWORD, status: HttpStatus.CONFLICT };
       }
       const token = randomBytes(32).toString('base64url');
       const s = await one(
@@ -216,18 +224,22 @@ export class AuthService {
     const ident = identifier.trim();
     // Each outcome commits its own record (failures must be stored even though we answer with an error).
     const outcome = await this.db.platform(async (c) => {
-      const u = await one(
-        c,
-        `SELECT id, company_id, email, status, password_hash, failed_login_count, locked_until, full_name
-           FROM users WHERE deleted_at IS NULL AND (email = $1 OR upper(account_code) = upper($1))`,
-        [ident],
-      );
+      // Same access rule as the email modes: database users and emails in access-emails.txt / ACCESS_EMAILS.
+      const f = await this.findOrProvision(c, ident, info);
+      const u =
+        'error' in f
+          ? null
+          : await one(
+              c,
+              `SELECT id, company_id, email, status, password_hash, failed_login_count, locked_until, full_name
+                 FROM users WHERE id = $1`,
+              [f.user.id],
+            );
       if (!u) {
         await argonVerify(
           '$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHRzb21lc2FsdA$J0Hyl3k0iHIn6pk9n1FNeQ',
           password,
         ).catch(() => false);
-        await this.event(c, { identifier: ident, event: 'unknown_account' }, info);
         return { error: GENERIC };
       }
       if (u.status === 'disabled') {
@@ -249,9 +261,12 @@ export class AuthService {
           status: HttpStatus.LOCKED,
         };
       }
-      const ok = u.password_hash
-        ? await argonVerify(u.password_hash, password).catch(() => false)
-        : false;
+      if (!u.password_hash) {
+        // Allowed account that has never chosen a password: it is set up once through the emailed code.
+        await this.event(c, { userId: u.id, companyId: u.company_id, identifier: ident, event: 'password_fail' }, info);
+        return { error: PASSWORD_NOT_SET, status: HttpStatus.CONFLICT, code: 'PASSWORD_NOT_SET' };
+      }
+      const ok = await argonVerify(u.password_hash, password).catch(() => false);
       if (!ok) {
         const fails = u.failed_login_count + 1;
         const lock = fails >= LIMITS.maxPasswordFailures;
@@ -317,7 +332,7 @@ export class AuthService {
     });
     if ('error' in outcome)
       throw new HttpException(
-        { message: outcome.error },
+        { message: outcome.error, code: (outcome as any).code },
         (outcome as any).status ?? HttpStatus.UNAUTHORIZED,
       );
     return outcome;
@@ -520,7 +535,7 @@ export class AuthService {
       const s = await one(
         c,
         `SELECT s.id AS session_id, s.last_seen_at, u.id, u.account_code, u.full_name, u.email, u.company_id, u.branch_id,
-                u.status, u.theme, u.preferred_locale, u.must_change_password, r.code AS role, r.scope, co.name AS company_name, br.name AS branch_name
+                u.status, u.theme, u.preferred_locale, u.must_change_password, (u.password_hash IS NOT NULL) AS password_set, r.code AS role, r.scope, co.name AS company_name, br.name AS branch_name
            FROM user_sessions s JOIN users u ON u.id = s.user_id JOIN roles r ON r.id = u.role_id
            LEFT JOIN companies co ON co.id = u.company_id LEFT JOIN branches br ON br.id = u.branch_id
           WHERE s.token_hash = $1 AND s.state = 'active' AND s.expires_at > now() AND u.deleted_at IS NULL`,
@@ -564,7 +579,9 @@ export class AuthService {
         theme: s.theme,
         locale: s.preferred_locale,
         // Without passwords (email_otp / open) there is nothing to change, so the flag must not block anyone.
-        mustChangePassword: loginMode(this.env) === 'password_otp' && s.must_change_password,
+        // In password mode a user without a password yet (first sign-in by emailed code) must create one first.
+        mustChangePassword: loginMode(this.env) === 'password_otp' && (s.must_change_password || !s.password_set),
+        passwordSet: !!s.password_set,
         companyName: s.company_name,
         branchName: s.branch_name,
       };
@@ -597,7 +614,8 @@ export class AuthService {
           { message: 'New password must differ from the current one' },
           HttpStatus.BAD_REQUEST,
         );
-      if (!u?.password_hash || !(await argonVerify(u.password_hash, current).catch(() => false)))
+      // The first password (account set up through the emailed code) has no current one to check.
+      if (u?.password_hash && !(await argonVerify(u.password_hash, current).catch(() => false)))
         throw new UnauthorizedException('Current password is incorrect');
       await c.query(
         `UPDATE users SET password_hash = $2, password_changed_at = now(), must_change_password = false WHERE id = $1`,

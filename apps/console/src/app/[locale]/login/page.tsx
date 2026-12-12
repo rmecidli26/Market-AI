@@ -2,7 +2,7 @@
 import { use, useEffect, useState } from 'react';
 import { Icon, Logo } from '@/components/icons';
 import { Motion } from '@/components/motion';
-import { api, errorText } from '@/lib/api';
+import { api, ApiError, errorText } from '@/lib/api';
 import { isLocale, LOCALES, translate, type Locale, type TKey } from '@/lib/i18n';
 
 type Step = 'password' | 'otp' | 'change';
@@ -22,6 +22,10 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
   const [err, setErr] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [home, setHome] = useState('/dashboard');
+  // Allowed account with no password yet: offer to set one up through the emailed code.
+  const [noPassword, setNoPassword] = useState(false);
+  // True while creating the first password (there is no current one to type).
+  const [firstPassword, setFirstPassword] = useState(false);
 
   // null = still asking the server which sign-in it uses (a sleeping free server can take a minute).
   // email_otp = email + emailed code (no password); password_otp = password + code; open = no code (demo).
@@ -45,9 +49,12 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
   useEffect(() => {
     // Already signed in? Go straight in.
     api('/auth/me')
-      .then((m: any) =>
-        m.mustChangePassword ? setStep('change') : (window.location.href = `/${locale}${m.home}`),
-      )
+      .then((m: any) => {
+        if (!m.mustChangePassword) return void (window.location.href = `/${locale}${m.home}`);
+        setFirstPassword(m.passwordSet === false);
+        setHome(m.home);
+        setStep('change');
+      })
       .catch(() => undefined);
   }, [locale]);
 
@@ -66,13 +73,25 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
 
   const submitPassword = () =>
     run(async () => {
-      const r = await api<{ maskedEmail: string; otpRequired: boolean; home?: string }>('/auth/login', {
-        body: needsPassword ? { identifier, password } : { identifier },
-      });
+      setNoPassword(false);
+      let r: { maskedEmail: string; otpRequired: boolean; home?: string };
+      try {
+        r = await api('/auth/login', { body: needsPassword ? { identifier, password } : { identifier } });
+      } catch (e) {
+        if (e instanceof ApiError && e.body?.code === 'PASSWORD_NOT_SET') setNoPassword(true);
+        throw e;
+      }
       if (r.otpRequired === false) {
         window.location.href = `/${locale}${r.home ?? '/dashboard'}`;
         return;
       }
+      setMasked(r.maskedEmail);
+      setStep('otp');
+    });
+  const startActivation = () =>
+    run(async () => {
+      const r = await api<{ maskedEmail: string }>('/auth/activate', { body: { identifier } });
+      setNoPassword(false);
       setMasked(r.maskedEmail);
       setStep('otp');
     });
@@ -81,12 +100,14 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
       const r = await api<{ home: string }>('/auth/otp/verify', { body: { code } });
       const me = await api<any>('/auth/me');
       setHome(r.home);
-      if (me.mustChangePassword) setStep('change');
-      else window.location.href = `/${locale}${r.home}`;
+      if (me.mustChangePassword) {
+        setFirstPassword(me.passwordSet === false);
+        setStep('change');
+      } else window.location.href = `/${locale}${r.home}`;
     });
   const submitChange = () =>
     run(async () => {
-      await api('/auth/password', { body: { current: password, next } });
+      await api('/auth/password', { body: { current: firstPassword ? '' : password, next } });
       window.location.href = `/${locale}${home}`;
     });
 
@@ -148,6 +169,11 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
             </select>
           </div>
           {err && <div className="notice bad">{err}</div>}
+          {noPassword && step === 'password' && (
+            <button type="button" className="btn" disabled={busy} onClick={startActivation}>
+              <Icon name="shield" size={16} /> {t('auth.setupPassword')}
+            </button>
+          )}
           {info && <div className="notice ok">{info}</div>}
           {step === 'password' && (
             <form className="stack" onSubmit={(e) => (e.preventDefault(), submitPassword())}>
@@ -236,16 +262,18 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
           )}
           {step === 'change' && (
             <form className="stack" onSubmit={(e) => (e.preventDefault(), submitChange())}>
-              <div className="notice warn">{t('auth.mustChange')}</div>
-              <label className="field">
-                <span>{t('auth.current')}</span>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </label>
+              <div className="notice warn">{t(firstPassword ? 'auth.createFirst' : 'auth.mustChange')}</div>
+              {!firstPassword && (
+                <label className="field">
+                  <span>{t('auth.current')}</span>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                  />
+                </label>
+              )}
               <label className="field">
                 <span>{t('auth.new')}</span>
                 <input
@@ -258,7 +286,7 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
                 />
               </label>
               <button className="btn primary" disabled={busy}>
-                {t('auth.change')}
+                {t(firstPassword ? 'auth.createBtn' : 'auth.change')}
               </button>
             </form>
           )}

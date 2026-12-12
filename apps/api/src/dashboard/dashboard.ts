@@ -13,12 +13,13 @@ export class DashboardService {
     const branch = scopedBranch(u, q.branchId);
     const days = Math.min(90, Math.max(7, Number(q.days) || 30));
     return this.db.tx(u, async (c) => {
+      // Every figure covers the same complete days as the trend chart: the last `days` days before today.
       const kpi = await one(
         c,
         `SELECT COALESCE(sum(revenue), 0)::bigint AS revenue, COALESCE(sum(quantity), 0)::int AS units, COALESCE(sum(discount), 0)::bigint AS discount_given,
                 (SELECT COALESCE(sum(revenue), 0)::bigint FROM sales_history WHERE ($1::uuid IS NULL OR branch_id = $1) AND sold_on >= ${TODAY} - $2::int * 2 AND sold_on < ${TODAY} - $2::int) AS revenue_prev,
                 bool_or(source = 'demo') AS has_demo
-           FROM sales_history WHERE ($1::uuid IS NULL OR branch_id = $1) AND sold_on >= ${TODAY} - $2::int`,
+           FROM sales_history WHERE ($1::uuid IS NULL OR branch_id = $1) AND sold_on >= ${TODAY} - $2::int AND sold_on < ${TODAY}`,
         [branch, days],
       );
       const series = await rows(
@@ -54,14 +55,14 @@ export class DashboardService {
         c,
         `SELECT COALESCE(top.name, cat.name, '—') AS name, sum(sh.revenue)::bigint AS revenue FROM sales_history sh JOIN product_variants v ON v.id = sh.variant_id JOIN products p ON p.id = v.product_id
            LEFT JOIN categories cat ON cat.id = p.category_id LEFT JOIN categories top ON top.id = cat.parent_id
-          WHERE ($1::uuid IS NULL OR sh.branch_id = $1) AND sh.sold_on >= ${TODAY} - $2::int GROUP BY 1 ORDER BY revenue DESC LIMIT 6`,
+          WHERE ($1::uuid IS NULL OR sh.branch_id = $1) AND sh.sold_on >= ${TODAY} - $2::int AND sh.sold_on < ${TODAY} GROUP BY 1 ORDER BY revenue DESC`,
         [branch, days],
       );
       const branches = await rows(
         c,
         `SELECT br.id, br.name, br.code, COALESCE(sum(sh.revenue), 0)::bigint AS revenue,
                 (SELECT count(*)::int FROM sellable_batches sb WHERE sb.branch_id = br.id AND sb.expires_on - ${TODAY} <= 5) AS near_expiry
-           FROM branches br LEFT JOIN sales_history sh ON sh.branch_id = br.id AND sh.sold_on >= ${TODAY} - $2::int
+           FROM branches br LEFT JOIN sales_history sh ON sh.branch_id = br.id AND sh.sold_on >= ${TODAY} - $2::int AND sh.sold_on < ${TODAY}
           WHERE br.deleted_at IS NULL AND ($1::uuid IS NULL OR br.id = $1) GROUP BY br.id ORDER BY revenue DESC`,
         [branch, days],
       );
@@ -69,7 +70,7 @@ export class DashboardService {
         c,
         `SELECT v.id, v.full_name, v.sku, sum(sh.quantity)::int AS units, sum(sh.revenue)::bigint AS revenue
            FROM sales_history sh JOIN product_variants v ON v.id = sh.variant_id
-          WHERE ($1::uuid IS NULL OR sh.branch_id = $1) AND sh.sold_on >= ${TODAY} - $2::int GROUP BY v.id ORDER BY revenue DESC LIMIT 6`,
+          WHERE ($1::uuid IS NULL OR sh.branch_id = $1) AND sh.sold_on >= ${TODAY} - $2::int AND sh.sold_on < ${TODAY} GROUP BY v.id ORDER BY revenue DESC LIMIT 6`,
         [branch, days],
       );
       const urgent = await rows(
@@ -108,7 +109,17 @@ export class DashboardService {
                 COALESCE((SELECT sum(sh.revenue - sh.quantity * COALESCE(sh.unit_cost, v.cost_price, 0)) FROM sales_history sh JOIN product_variants v ON v.id = sh.variant_id
                            WHERE sh.sold_on = d::date AND ($1::uuid IS NULL OR sh.branch_id = $1)), 0)::bigint AS profit,
                 COALESCE((SELECT sum(-sm.quantity * pb.purchase_price) FROM stock_movements sm JOIN product_batches pb ON pb.id = sm.batch_id
-                           WHERE sm.movement_type IN ('write_off', 'removal') AND (sm.created_at AT TIME ZONE 'Asia/Baku')::date = d::date AND ($1::uuid IS NULL OR sm.branch_id = $1)), 0)::bigint AS waste
+                           WHERE sm.movement_type IN ('write_off', 'removal') AND (sm.created_at AT TIME ZONE 'Asia/Baku')::date = d::date AND ($1::uuid IS NULL OR sm.branch_id = $1)), 0)::bigint AS waste,
+                -- Sellable stock at the end of the day: today's stock minus every later movement (append-only log).
+                GREATEST(0, COALESCE((SELECT sum(quantity_on_hand) FROM sellable_batches WHERE ($1::uuid IS NULL OR branch_id = $1)), 0)
+                  - COALESCE((SELECT sum(sm.quantity) FROM stock_movements sm JOIN product_batches pb ON pb.id = sm.batch_id
+                               WHERE pb.status IN ('active', 'discounted') AND (sm.created_at AT TIME ZONE 'Asia/Baku')::date > d::date
+                                 AND ($1::uuid IS NULL OR sm.branch_id = $1)), 0))::int AS stock_end,
+                (SELECT count(*) FROM discount_proposals dp WHERE (dp.created_at AT TIME ZONE 'Asia/Baku')::date = d::date
+                   AND ($1::uuid IS NULL OR dp.branch_id = $1))::int AS proposals,
+                COALESCE((SELECT sum(dp.expected_profit - dp.baseline_profit) FROM discount_proposals dp
+                           WHERE dp.status = 'approved' AND (dp.created_at AT TIME ZONE 'Asia/Baku')::date = d::date
+                             AND ($1::uuid IS NULL OR dp.branch_id = $1)), 0)::bigint AS protected
            FROM generate_series((${TODAY} - $2::int * 2)::timestamp, (${TODAY} - 1)::timestamp, interval '1 day') d ORDER BY d`,
         [branch, days],
       );

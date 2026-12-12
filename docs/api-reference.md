@@ -3,7 +3,7 @@
 Base path `/api/v1` (health is unversioned). JSON. The console calls the API through its own `/api/*`
 proxy, so the session cookie (`ma_session`, httpOnly) is first-party.
 
-Every route except `health`, `auth/login`, `auth/otp/*` and `public/*` needs a signed-in session.
+Every route except `health`, `auth/login`, `auth/activate`, `auth/otp/*` and `public/*` needs a signed-in session.
 Permissions are checked on the server for every call; branch-scoped roles only see their own branch.
 Users with a temporary password can reach only `auth/me`, `auth/password` and `auth/logout` until they
 change it (`403 PASSWORD_CHANGE_REQUIRED`).
@@ -11,7 +11,7 @@ change it (`403 PASSWORD_CHANGE_REQUIRED`).
 | Area          | Routes                                                                                                                                                                                                                                           |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Health        | `GET /health`                                                                                                                                                                                                                                    |
-| Auth          | `GET auth/config` (sign-in mode) · `POST auth/login` (email_otp: `{identifier}` → code to the stored email of an allowed user; password_otp: `{identifier, password}` → code; open: `{identifier}` → session) · `POST auth/otp/verify` · `POST auth/otp/resend` · `POST auth/logout` · `GET auth/me` · `POST auth/password`                                                                                      |
+| Auth          | `GET auth/config` (sign-in mode) · `POST auth/login` (email_otp: `{identifier}` → code to the stored email of an allowed user; password_otp: `{identifier, password}` → code, or 409 `PASSWORD_NOT_SET` for an allowed account without a password; open: `{identifier}` → session) · `POST auth/activate` (password_otp, first password only: `{identifier}` → code, then `POST auth/password` with `{next}`) · `POST auth/otp/verify` · `POST auth/otp/resend` · `POST auth/logout` · `GET auth/me` · `POST auth/password`                                                                                      |
 | Catalog       | `GET catalog/meta` · `GET catalog/variants` · `GET catalog/variants/:id` · `GET catalog/barcode/:code` · `POST catalog/variants` · `DELETE catalog/variants/:id` (archives, never hard-deletes)                                                  |
 | Inventory     | `GET inventory/batches` · `GET inventory/movements` · `POST inventory/receipts` · `POST inventory/movements` (removals go through anomaly scoring and may be held) · `POST inventory/movements/:id/reverse` · `POST inventory/batches/:id/block` |
 | Approvals     | `GET approvals` · `POST approvals/:id/decision` (no self-approval)                                                                                                                                                                               |

@@ -14,6 +14,8 @@ export interface AuthUser {
   theme: string;
   locale: string | null;
   mustChangePassword: boolean;
+  /** False until the user has chosen a password (first sign-in through the emailed code). */
+  passwordSet: boolean;
   companyName: string | null;
   branchName: string | null;
 }

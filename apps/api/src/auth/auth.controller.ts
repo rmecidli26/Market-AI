@@ -40,6 +40,21 @@ export class AuthController {
     return { otpRequired: true, maskedEmail: r.maskedEmail, otpExpiresInSec: r.otpExpiresInSec };
   }
 
+  /**
+   * Password mode, first sign-in of an allowed account that has no password yet: emails a code; after it is
+   * verified the user must create a password before anything else (AuthGuard). Refused once a password exists.
+   */
+  @Public()
+  @Post('activate')
+  @HttpCode(200)
+  async activate(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    if (this.mode !== 'password_otp') throw new BadRequestException('Only used when sign-in is by password and code');
+    const o = parse(z.object({ identifier: z.string().min(1).max(200) }), body);
+    const r = await this.auth.emailLogin(o.identifier, info(req), { activation: true });
+    this.setCookie(res, r.token, LIMITS.pendingSessionMinutes);
+    return { otpRequired: true, maskedEmail: r.maskedEmail, otpExpiresInSec: r.otpExpiresInSec };
+  }
+
   /** Tells the login page which fields to show. */
   @Public()
   @Get('config')
@@ -79,7 +94,7 @@ export class AuthController {
     return {
       id: u.id, accountCode: u.accountCode, fullName: u.fullName, email: u.email, companyId: u.companyId,
       branchId: u.branchId, role: u.role, scope: u.scope, permissions: [...u.permissions].sort(),
-      theme: u.theme, locale: u.locale, home: homeFor(u.role), mustChangePassword: u.mustChangePassword,
+      theme: u.theme, locale: u.locale, home: homeFor(u.role), mustChangePassword: u.mustChangePassword, passwordSet: u.passwordSet,
       companyName: u.companyName, branchName: u.branchName,
     };
   }
@@ -88,7 +103,7 @@ export class AuthController {
   @HttpCode(200)
   async password(@CurrentUser() u: AuthUser, @Body() body: unknown) {
     if (this.mode !== 'password_otp') throw new BadRequestException('Passwords are not used: sign-in is by email code');
-    const b = parse(z.object({ current: z.string().min(1), next: z.string().min(1).max(200) }), body);
+    const b = parse(z.object({ current: z.string().max(200).default(''), next: z.string().min(1).max(200) }), body);
     await this.auth.changePassword(u, b.current, b.next);
     return { ok: true };
   }

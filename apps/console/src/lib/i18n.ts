@@ -710,6 +710,13 @@ const T = {
     'Only emails given to company staff and admins can sign in. Enter your email and a sign-in code will be sent to it.',
     'Войти могут только email сотрудников и администраторов компании. Введите email, и код входа придёт на него.',
   ],
+  'auth.setupPassword': ['Emailə kod göndər və şifrə yarat', 'Email me a code and create a password', 'Отправить код на email и создать пароль'],
+  'auth.createFirst': [
+    'Email təsdiqləndi. İndi şifrənizi yaradın: bundan sonra hər girişdə email + şifrə + emailə gələn kod soruşulacaq.',
+    'Email confirmed. Now create your password: from now on every sign-in asks for email + password + emailed code.',
+    'Email подтверждён. Создайте пароль: дальше при каждом входе нужны email + пароль + код из письма.',
+  ],
+  'auth.createBtn': ['Şifrəni yarat və daxil ol', 'Create password and sign in', 'Создать пароль и войти'],
   'auth.sendCode': ['Kod göndər', 'Send code', 'Отправить код'],
   'auth.openLogin': ['Email ilə giriş: icazəli emailinizi yazın, şifrə lazım deyil.', 'Email sign-in: enter your allowed email, no password needed.', 'Вход по email: введите разрешённый email, пароль не нужен.'],
   'an2.title': ['Ətraflı analiz', 'Detailed analysis', 'Подробный анализ'],

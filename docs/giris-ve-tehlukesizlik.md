@@ -17,6 +17,17 @@
 
 Siyahıda olmayan email "Bu email üçün giriş icazəsi yoxdur" cavabı alır və bu cəhd Təhlükəsizlik jurnalına düşür.
 
+## Email + şifrə + emailə gələn kod (`LOGIN_MODE=password_otp`, tövsiyə olunan)
+
+Giriş iki addımdır: əvvəl **email (və ya `MA-…` hesab kodu) + şifrə**, sonra həmin emailə gələn **6 rəqəmli kod**. Emailə kimsə girsə belə, şifrəni bilmədən daxil ola bilməz; şifrəni oğurlayan da emailə girə bilmədən daxil ola bilməz.
+
+- Yalnız icazəli emaillər (İşçilər bölməsi + `access-emails.txt` / `ACCESS_EMAILS`). Başqası `unknown_account` kimi jurnala düşür.
+- 5 səhv şifrədən sonra hesab müvəqqəti bloklanır və Təhlükəsizlik bölməsində xəbərdarlıq yaranır.
+- **İlk şifrə:**
+  - İşçilər bölməsindən əlavə olunan işçiyə sistem **müvəqqəti şifrə** verir (adminə bir dəfə göstərilir). İşçi email + müvəqqəti şifrə + kodla girir və dərhal öz şifrəsini təyin edir.
+  - `access-emails.txt` / `ACCESS_EMAILS` siyahısındakı, hələ şifrəsi olmayan adam girişdə "Emailə kod göndər və şifrə yarat" düyməsini görür: emailə gələn kodu təsdiqləyir və şifrəsini yaradır. Bu **yalnız bir dəfə** mümkündür; şifrə yarandıqdan sonra kod tək başına heç vaxt hesabı açmır. Ona görə siyahıya əlavə etdiyiniz adam hesabını tez aktivləşdirsin.
+- Şifrəni unudan işçinin şifrəsini admin İşçilər → "Şifrəni sıfırla" ilə sıfırlayır (yeni müvəqqəti şifrə).
+
 ## Email + birdəfəlik kod ilə giriş (`LOGIN_MODE=email_otp`)
 
 Şifrə yoxdur: adam emailini (və ya `MA-…` hesab kodunu) yazır, sistem həmin emailə 6 rəqəmli kod göndərir, kodu yazan daxil olur.

@@ -36,7 +36,11 @@ services:
         sync: false
       - key: SMTP_FROM
         sync: false # e.g. Market AI <your-verified-sender@gmail.com>
+      - key: LOGIN_MODE
+        value: password_otp # email + password, then a code emailed to the user
+      - key: ACCESS_EMAILS
+        sync: false # allowed emails, e.g. "ali@gmail.com, aysel@gmail.com manager NRM"
       - key: OPEN_LOGIN
-        value: "false" # "true" = anyone can sign in with any email (trial only, never with real data)
+        value: "false"
       - key: DEMO_SHOW_OTP_IN_LOGS
         value: "false"
