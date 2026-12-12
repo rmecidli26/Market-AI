@@ -1,6 +1,9 @@
-# Render Blueprint for the Market AI API (https://render.com/docs/blueprint-spec).
+# Render Blueprint for Market AI (https://render.com/docs/blueprint-spec): everything runs on Render.
+#   market-ai-api      NestJS API (apps/api)
+#   market-ai-console  the website (apps/console, Next.js); it forwards /api/* to the API, so the browser
+#                      only talks to this one address and the session cookie stays first-party.
 # Render → New → Blueprint → pick this repository. Fill in the values marked sync: false when asked.
-# The console (apps/console) is deployed on Vercel; see docs/deploy-online.md.
+# The database (DATABASE_URL) stays where it is (e.g. Neon); see docs/deploy-online.md.
 services:
   - type: web
     name: market-ai-api
@@ -17,11 +20,14 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: DATABASE_URL
-        sync: false # Neon connection string of the market_ai_app role, ending in ?sslmode=require
+        sync: false # connection string of the market_ai_app role, ending in ?sslmode=require
       - key: APP_SECRET
         generateValue: true
-      - key: CONSOLE_ORIGIN
-        sync: false # the Vercel address, e.g. https://market-ai.vercel.app
+      - key: CONSOLE_ORIGIN # the website's address, filled in by Render
+        fromService:
+          type: web
+          name: market-ai-console
+          envVarKey: RENDER_EXTERNAL_URL
       - key: TRUST_PROXY
         value: "2"
       - key: SMTP_HOST
@@ -44,3 +50,24 @@ services:
         value: "false"
       - key: DEMO_SHOW_OTP_IN_LOGS
         value: "false"
+
+  - type: web
+    name: market-ai-console
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npx pnpm@10.28.0 install --frozen-lockfile --prod=false && npx pnpm@10.28.0 --filter @market-ai/console run build
+    startCommand: cd apps/console && node_modules/.bin/next start -p $PORT -H 0.0.0.0
+    healthCheckPath: /az/login
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: API_INTERNAL_URL # the API's address, filled in by Render
+        fromService:
+          type: web
+          name: market-ai-api
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: NEXT_PUBLIC_DEFAULT_STORE
+        value: DEMO

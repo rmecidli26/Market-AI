@@ -6,11 +6,11 @@ Nəticədə sistem belə işləyəcək:
 | --- | --- | --- |
 | Verilənlər bazası (PostgreSQL) | **Neon** (neon.com) | 0.5 GB |
 | API (backend, `apps/api`) | **Render** (render.com) | 15 dəqiqə istifadə olunmayanda "yatır", ilk açılış ~1 dəqiqə çəkir |
-| Sayt (konsol, `apps/console`) | **Vercel** (vercel.com) | Hobby planı (şəxsi və qeyri-kommersiya istifadəsi üçündür) |
+| Sayt (konsol, `apps/console`) | **Render** (render.com), ayrıca xidmət | API kimi: istifadə olunmayanda yatır |
 | Giriş kodu məktubları | **Brevo** (brevo.com) | gündə 300 məktub |
 | Kodun saxlanması | **GitHub** (private repo) | pulsuz |
 
-Render və Vercel kodu birbaşa GitHub-dan götürür. Ona görə əvvəlcə kodu GitHub-a yükləyirik.
+Render kodu birbaşa GitHub-dan götürür. Ona görə əvvəlcə kodu GitHub-a yükləyirik.
 
 Bütün addımlar təxminən 45–60 dəqiqə çəkir. Şifrələri bir yerdə (məsələn Notepad-da) yazıb saxlayın, çünki onlar bir neçə yerdə lazım olacaq.
 
@@ -27,7 +27,7 @@ Bütün addımlar təxminən 45–60 dəqiqə çəkir. Şifrələri bir yerdə (
    Proqram "this directory does not appear to be a Git repository" desə, **create a repository** linkinə basın → **Create repository**.
 5. Yuxarıda **Publish repository** düyməsinə basın. **Keep this code private** işarəsi qalsın → **Publish repository**.
 
-Sonra kodu dəyişəndə: GitHub Desktop-da aşağı solda qısa qeyd yazın → **Commit to main** → **Push origin**. Render və Vercel yeni versiyanı özləri yükləyəcək.
+Sonra kodu dəyişəndə: GitHub Desktop-da aşağı solda qısa qeyd yazın → **Commit to main** → **Push origin**. Render yeni versiyanı özü yükləyəcək.
 
 ---
 
@@ -79,7 +79,7 @@ Sonra kodu dəyişəndə: GitHub Desktop-da aşağı solda qısa qeyd yazın →
    pnpm db:migrate
    ```
 
-   Ekranda `Applied 14 migration(s)` yazılmalıdır.
+   Ekranda `Applied 15 migration(s)` yazılmalıdır.
 4. Demo məlumat lazımdırsa (5 filial, 234 real qiymətli məhsul, 6 istifadəçi, 90 günlük satış və qiymət tarixçəsi; ətraflı: `docs/real-data.md`):
 
    ```powershell
@@ -113,42 +113,46 @@ Render-in pulsuz planı adi poçt portlarını (25, 465, 587) bağlayır. Ona g�
 
 ---
 
-## Addım 5. API: Render
+## Addım 5. API və sayt: Render (hər ikisi bir dəfəyə)
 
-1. https://render.com → **Get Started** → GitHub ilə daxil olun və Render-ə repo-ya baxmaq icazəsi verin.
-2. **New + → Blueprint** → `market-ai` repo-nu seçin. Render repo-dakı `render.yaml` faylını oxuyacaq və `market-ai-api` xidmətini göstərəcək.
+1. https://render.com → GitHub ilə daxil olun və Render-ə repo-ya baxmaq icazəsi verin.
+2. **New + → Blueprint** → `market-ai` repo-nu seçin. Render `render.yaml` faylını oxuyub **iki xidmət** göstərəcək:
+   - `market-ai-api` (API)
+   - `market-ai-console` (sayt)
 3. Soruşulan dəyərləri doldurun:
    - `DATABASE_URL`: Addım 2-dəki link
-   - `CONSOLE_ORIGIN`: hələlik `https://example.com` yazın (Addım 6-dan sonra dəyişəcəyik)
    - `SMTP_USER`, `SMTP_PASS`: Brevo-dan
-   - `SMTP_FROM`: `Market AI <sizin.email@gmail.com>`. Bu ünvan Brevo-da təsdiqlədiyiniz ünvan olmalıdır.
-4. **Apply** basın. İlk quraşdırma 5–10 dəqiqə çəkir. **Logs** bölməsində sonunda `Nest application successfully started` görünməlidir.
-5. Xidmətin ünvanını kopyalayın (yuxarıda göstərilir, məsələn `https://market-ai-api.onrender.com`).
-   Brauzerdə `https://market-ai-api.onrender.com/health` açın. `{"status":"ok","database":"up","migrations":13}` görünməlidir.
+   - `SMTP_FROM`: `Market AI <sizin.email@gmail.com>` (Brevo-da təsdiqlədiyiniz ünvan)
+   - `ACCESS_EMAILS`: sistemə girə biləcək emaillər, məsələn `sizin.email@gmail.com`
+   - Saytın və API-nin ünvanlarını (`CONSOLE_ORIGIN`, `API_INTERNAL_URL`) Render özü bir-birinə yazır, onları soruşmur.
+4. **Apply** basın. İlk quraşdırma 5–10 dəqiqə çəkir.
+5. Yoxlama:
+   - `market-ai-api` → ünvanın sonuna `/health` yazıb açın, `"database":"up"` görünməlidir.
+   - `market-ai-api` → ünvanın sonuna `/api/v1/auth/config` yazın, `"mode":"password_otp"` görünməlidir.
+
+**Artıq API xidmətiniz varsa** (əvvəl yalnız API-ni qurmusunuzsa), Blueprint əvəzinə saytı əl ilə əlavə edin: **New + → Web Service** → eyni repo:
+
+| Sahə | Dəyər |
+| --- | --- |
+| Name | `market-ai-console` |
+| Region | API ilə eyni (Frankfurt) |
+| Root Directory | boş saxlayın |
+| Runtime | Node |
+| Build Command | `npx pnpm@10.28.0 install --frozen-lockfile --prod=false && npx pnpm@10.28.0 --filter @market-ai/console run build` |
+| Start Command | `cd apps/console && node_modules/.bin/next start -p $PORT -H 0.0.0.0` |
+| Instance Type | Free |
+| Environment | `NODE_VERSION` = `22`, `NODE_ENV` = `production`, `API_INTERNAL_URL` = API ünvanı (məsələn `https://market-ai-api.onrender.com`, sonunda `/` olmadan), `NEXT_PUBLIC_DEFAULT_STORE` = `DEMO` |
+
+Sonra API xidmətinin **Environment** bölməsində `CONSOLE_ORIGIN` = saytın yeni ünvanı (`https://market-ai-console.onrender.com` kimi), `LOGIN_MODE` = `password_otp` yazın və saxlayın.
 
 ---
 
-## Addım 6. Sayt: Vercel
+## Addım 6. Yoxlama
 
-1. https://vercel.com → **Sign Up** → **Continue with GitHub**.
-2. **Add New… → Project** → `market-ai` repo-nun yanında **Import**.
-3. Ayarlar:
-   - **Root Directory**: **Edit** → `apps/console` seçin
-   - **Framework Preset**: Next.js (özü seçir)
-   - **Environment Variables** bölməsinə iki dəyər əlavə edin:
-     - `API_INTERNAL_URL` = Render ünvanı, məsələn `https://market-ai-api.onrender.com` (sonunda `/` olmadan)
-     - `NEXT_PUBLIC_DEFAULT_STORE` = `DEMO`
-4. **Deploy** basın (2–4 dəqiqə). Sonda saytın ünvanını görəcəksiniz, məsələn `https://market-ai-xyz.vercel.app`.
-5. Render-ə qayıdın → `market-ai-api` → **Environment** → `CONSOLE_ORIGIN` dəyərini Vercel ünvanı ilə əvəz edin → **Save Changes**. Render API-ni özü yenidən başladacaq.
-
----
-
-## Addım 7. Yoxlama
-
-1. Vercel ünvanını açın. Giriş səhifəsi (`/az/login`) görünməlidir.
+1. `market-ai-console` xidmətinin ünvanını açın. Giriş səhifəsi (`/az/login`) görünməlidir.
 2. Addım 3-də yazdığınız e-poçtu və `MarketDemo2026` şifrəsini daxil edin. Poçtunuza 6 rəqəmli kod gələcək (spam qovluğuna da baxın).
 3. Dashboard açılmalıdır. **Endirimlər → AI endirimlər → AI analizini işə sal** basın: tövsiyələr və simulyator dolacaq.
-4. Müştəri səhifəsi: `https://SAYTINIZ.vercel.app/az/deals`
+4. Müştəri səhifəsi: `https://SAYTINIZ.onrender.com/az/deals`
 
 **Qeyd:** Render-in pulsuz planında API 15 dəqiqə istifadə olunmayanda yatır. Ondan sonra ilk açılış 1 dəqiqəyə qədər çəkə bilər, bu normaldır. Daimi işləməsi üçün Render-in ödənişli planı lazımdır (Starter).
 
@@ -158,7 +162,7 @@ Render-in pulsuz planı adi poçt portlarını (25, 465, 587) bağlayır. Ona g�
 
 1. Yeni zip gələndə köhnə qovluqdakı faylları yenisi ilə əvəz edin (`.env` faylınızı saxlayın).
 2. GitHub Desktop → qısa qeyd yazın → **Commit to main** → **Push origin**.
-3. Render və Vercel yeni versiyanı özləri quraşdırır. Bazadakı yeni dəyişikliklər (migrasiyalar) API hər başlayanda avtomatik tətbiq olunur.
+3. Render hər iki xidməti özü yenidən quraşdırır (Auto-Deploy bağlıdırsa: hər xidmətdə **Manual Deploy → Deploy latest commit**). Bazadakı yeni dəyişikliklər (migrasiyalar) API hər başlayanda avtomatik tətbiq olunur.
 
 ---
 
@@ -169,7 +173,7 @@ Render-in pulsuz planı adi poçt portlarını (25, 465, 587) bağlayır. Ona g�
 | Giriş kodu gəlmir | Render → Logs bölməsində `Email to ... failed` axtarın. Brevo login/açarı və SMTP_FROM ünvanının Brevo-da təsdiqləndiyini yoxlayın. Spam qovluğuna baxın. **Yalnız demo üçün, müvəqqəti:** Render → Environment → `DEMO_SHOW_OTP_IN_LOGS` = `true` edin, kod Logs-da görünəcək. Sonra mütləq `false` edin. |
 | Render Logs-da `Invalid environment configuration` | Göstərilən dəyişən boşdur və ya səhvdir (məsələn DATABASE_URL). Environment bölməsində düzəldin. |
 | Render Logs-da `password authentication failed` | DATABASE_URL-də şifrə və ya istifadəçi adı səhvdir. |
-| Sayt açılır, amma giriş zamanı xəta verir | Vercel-də `API_INTERNAL_URL` səhvdir. Düzəldin, sonra **Deployments → … → Redeploy** edin (bu dəyişən yalnız yenidən quraşdırmada tətbiq olunur). |
+| Sayt açılır, amma giriş zamanı xəta verir | `market-ai-console` → Environment → `API_INTERNAL_URL` API ünvanı olmalıdır (sonunda `/` olmadan). Düzəldib saxlayın. |
 | Səhifə çox gec açılır | Render yatıb. 1 dəqiqə gözləyin. |
 | `pnpm db:migrate` "SSL" xətası verir | Linkin sonunda `?sslmode=require` olduğunu yoxlayın. |
 
@@ -180,8 +184,8 @@ Render-in pulsuz planı adi poçt portlarını (25, 465, 587) bağlayır. Ona g�
 | `NODE_ENV=production` | İstehsal rejimi: təhlükəsiz cookie, demo endpoint-lər bağlı |
 | `DATABASE_URL` | Neon bazası (`market_ai_app` istifadəçisi) |
 | `APP_SECRET` | Giriş kodlarının şifrələnməsi üçün gizli açar. Render özü yaradır. |
-| `CONSOLE_ORIGIN` | Saytın ünvanı (Vercel) |
-| `TRUST_PROXY=2` | İstifadəçinin real IP-si Vercel → Render keçidindən sonra düzgün oxunsun (giriş limitləri üçün) |
+| `CONSOLE_ORIGIN` | Saytın ünvanı (`market-ai-console`) |
+| `TRUST_PROXY=2` | İstifadəçinin real IP-si sayt → API keçidindən sonra düzgün oxunsun (giriş limitləri üçün) |
 | `SMTP_*` | Brevo ilə məktub göndərmə (port 2525) |
 | `DEMO_SHOW_OTP_IN_LOGS` | `true` olanda giriş kodları loglarda da yazılır. Yalnız demo üçündür. |
 | `PORT` | Render özü verir, API ona qulaq asır |

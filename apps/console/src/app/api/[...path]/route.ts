@@ -2,7 +2,7 @@
  * Forwards every /api/... request from the browser to the NestJS API.
  *
  * The API address is read when the request arrives (API_INTERNAL_URL), not when the site is built,
- * so changing it on Render/Vercel only needs a restart. The session cookie stays first-party because
+ * so changing it on Render only needs a restart. The session cookie stays first-party because
  * the browser only ever talks to this site.
  */
 export const dynamic = 'force-dynamic';
