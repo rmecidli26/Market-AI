@@ -34,7 +34,7 @@ async function answer(url: URL, method: string, body: any): Promise<Response> {
       }
       return json({ ...d['/auth/me'], theme: theme ?? d['/auth/me'].theme });
     }
-    if (path === '/auth/config') return json({ openLogin: true });
+    if (path === '/auth/config') return json({ openLogin: true, mode: 'open' });
     // Detailed analysis: snapshots exist for common searches; pick the closest one.
     if (path === '/analytics/products') {
       const q = (url.searchParams.get('q') ?? '').trim().toLocaleLowerCase('az');

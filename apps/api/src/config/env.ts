@@ -60,6 +60,15 @@ const EnvSchema = z.object({
     .pipe(z.enum(['true', 'false']))
     .transform((v) => v === 'true')
     .default(false),
+  /**
+   * How people sign in:
+   *   email_otp    = email (or account code) + a one-time code sent to that email. No password. Only allowed
+   *                  emails: active users added on the Employees page and emails in access-emails.txt / ACCESS_EMAILS.
+   *   password_otp = password + a one-time code sent to the user's email.
+   *   open         = allowed emails sign in without any code (temporary demo only, same as OPEN_LOGIN=true).
+   * Unset: "open" when OPEN_LOGIN=true, otherwise "password_otp" (the behaviour before this setting existed).
+   */
+  LOGIN_MODE: z.string().trim().toLowerCase().pipe(z.enum(['email_otp', 'password_otp', 'open'])).optional(),
   /** Origin allowed to call the API from a browser, e.g. http://localhost:3000 */
   CONSOLE_ORIGIN: z.string().url().default('http://localhost:3000'),
 });
@@ -85,6 +94,13 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new Error('APP_SECRET must be set in production');
   }
   return parsed.data;
+}
+
+export type LoginMode = 'email_otp' | 'password_otp' | 'open';
+
+/** The effective sign-in mode (see LOGIN_MODE). */
+export function loginMode(env: Env): LoginMode {
+  return env.LOGIN_MODE ?? (env.OPEN_LOGIN ? 'open' : 'password_otp');
 }
 
 export function appSecret(env: Env): string {

@@ -260,6 +260,8 @@ function UserDetail({
 }) {
   const { t, can, me } = useSession();
   const { data, reload } = useData<any>(`/users/${id}`, [id]);
+  // Password reset only exists in password sign-in; with email codes there are no passwords.
+  const { data: auth } = useData<{ mode?: string }>('/auth/config');
   const [edit, setEdit] = useState(false);
   const act = async (fn: () => Promise<any>) => {
     try {
@@ -290,12 +292,14 @@ function UserDetail({
                 <button className="btn sm" onClick={() => setEdit(true)}>
                   {t('c.edit')}
                 </button>
-                <button
-                  className="btn sm"
-                  onClick={() => act(() => api(`/users/${id}/reset-password`, { body: {} }))}
-                >
-                  {t('em.reset')}
-                </button>
+                {(auth?.mode ?? 'password_otp') === 'password_otp' && (
+                  <button
+                    className="btn sm"
+                    onClick={() => act(() => api(`/users/${id}/reset-password`, { body: {} }))}
+                  >
+                    {t('em.reset')}
+                  </button>
+                )}
                 {data.status === 'disabled' ? (
                   <button
                     className="btn sm ok"

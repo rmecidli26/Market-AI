@@ -321,6 +321,7 @@ function Logins() {
     'otp_fail',
     'locked',
     'otp_rate_limited',
+    'otp_send_failed',
     'unknown_account',
     'disabled_account',
   ];

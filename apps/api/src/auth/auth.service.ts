@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { hash as argonHash, verify as argonVerify } from '@node-rs/argon2';
 import { AuditService } from '../audit/audit.service';
-import { appSecret, loadEnv } from '../config/env';
+import { appSecret, loadEnv, loginMode } from '../config/env';
 import { Db, one, rows, type Tx } from '../common/db.service';
 import type { AuthUser } from '../common/auth-user';
 import { MailService } from '../notify/mail.service';
@@ -34,6 +34,7 @@ export interface ClientInfo {
 
 const NOT_ALLOWED = 'Bu email üçün giriş icazəsi yoxdur. Adminə yazın: sizi İşçilər bölməsinə və ya access-emails.txt faylına əlavə etsin.';
 const GENERIC = 'Email / Account ID or password is incorrect';
+const CANNOT_SEND = 'The sign-in code could not be sent: email delivery is not working. Contact your administrator.';
 
 export function hashToken(token: string): Buffer {
   return createHash('sha256').update(token).digest();
@@ -95,46 +96,60 @@ export class AuthService {
   }
 
   /**
-   * Email sign-in (OPEN_LOGIN=true): no password and (for now) no email code, but only for allowed
-   * emails: active users in the database (added on the Employees page) and emails in access-emails.txt.
-   * A known email or account code
-   * signs straight in; a new email gets a Company Admin account in the first company. Disabled users stay out.
+   * The access rule shared by the email sign-in modes. Allowed are: active users in the database (added on
+   * the Employees page, matched by email or account code) and emails in access-emails.txt / ACCESS_EMAILS.
+   * A listed email without an account gets one (role and branch from the list); the first sign-in into an
+   * empty database also creates the company. Anyone else is refused and the attempt is logged.
+   */
+  private async findOrProvision(
+    c: Tx,
+    ident: string,
+    info: ClientInfo,
+  ): Promise<{ user: { id: string; company_id: string | null; email: string; status: string; role: string; locked_until: Date | null } } | { error: string }> {
+    let u = await one(
+      c,
+      `SELECT u.id, u.company_id, u.email, u.status, u.locked_until, r.code AS role FROM users u JOIN roles r ON r.id = u.role_id
+        WHERE u.deleted_at IS NULL AND (lower(u.email) = lower($1) OR upper(u.account_code) = upper($1))`,
+      [ident],
+    );
+    if (u) return { user: u };
+    // Not in the database: only emails written in access-emails.txt / ACCESS_EMAILS may get an account.
+    const entry = accessList().get(ident.toLowerCase());
+    if (!entry) {
+      await this.event(c, { userId: null, companyId: null, identifier: ident, event: 'unknown_account' }, info);
+      return { error: NOT_ALLOWED };
+    }
+    let co = await one(c, `SELECT id FROM companies WHERE deleted_at IS NULL ORDER BY is_demo DESC, created_at LIMIT 1`);
+    if (!co) {
+      // Empty database (real data will be imported): the first sign-in creates the company.
+      co = await one(c, `INSERT INTO companies (code, name) VALUES ('MARKET', 'Mənim marketim') RETURNING id`);
+      await c.query(`INSERT INTO company_settings (company_id) VALUES ($1) ON CONFLICT DO NOTHING`, [co.id]);
+      await c.query(`INSERT INTO branches (company_id, code, name, city) VALUES ($1, 'MRK', 'Mərkəzi filial', 'Bakı')`, [co.id]);
+    }
+    const branch = entry.branchCode ? await one(c, `SELECT id FROM branches WHERE company_id = $1 AND code = $2 AND deleted_at IS NULL`, [co.id, entry.branchCode]) : null;
+    if (entry.branchCode && !branch) return { error: `Branch ${entry.branchCode} from access-emails.txt does not exist` };
+    const role = await one(c, `SELECT id FROM roles WHERE company_id IS NULL AND code = $1`, [entry.role]);
+    const name = ident.split('@')[0]!.replace(/[._-]+/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
+    u = await one(
+      c,
+      `INSERT INTO users (company_id, branch_id, role_id, full_name, email, status) VALUES ($1, $2, $3, $4, $5, 'active')
+       RETURNING id, company_id, email, status, locked_until, $6::text AS role`,
+      [co.id, branch?.id ?? null, role.id, name, entry.email, entry.role],
+    );
+    await this.audit.record(c, { companyId: co.id, actorUserId: u.id, action: 'user.created', entityType: 'user', entityId: u.id, after: { email: entry.email, role: entry.role, via: 'access-emails.txt' } });
+    return { user: u };
+  }
+
+  /**
+   * Open sign-in (LOGIN_MODE=open / OPEN_LOGIN=true): no password and no email code, but only for allowed
+   * emails (see findOrProvision). Disabled users stay out.
    */
   async openLogin(identifier: string, info: ClientInfo): Promise<{ token: string; home: string }> {
     const ident = identifier.trim();
     const r = await this.db.platform(async (c) => {
-      let u = await one(
-        c,
-        `SELECT u.id, u.company_id, u.email, u.status, r.code AS role FROM users u JOIN roles r ON r.id = u.role_id
-          WHERE u.deleted_at IS NULL AND (lower(u.email) = lower($1) OR upper(u.account_code) = upper($1))`,
-        [ident],
-      );
-      if (!u) {
-        // Not in the database: only emails written in access-emails.txt may get an account.
-        const entry = accessList().get(ident.toLowerCase());
-        if (!entry) {
-          await this.event(c, { userId: null, companyId: null, identifier: ident, event: 'unknown_account' }, info);
-          return { error: NOT_ALLOWED };
-        }
-        let co = await one(c, `SELECT id FROM companies WHERE deleted_at IS NULL ORDER BY is_demo DESC, created_at LIMIT 1`);
-        if (!co) {
-          // Empty database (real data will be imported): the first sign-in creates the company.
-          co = await one(c, `INSERT INTO companies (code, name) VALUES ('MARKET', 'Mənim marketim') RETURNING id`);
-          await c.query(`INSERT INTO company_settings (company_id) VALUES ($1) ON CONFLICT DO NOTHING`, [co.id]);
-          await c.query(`INSERT INTO branches (company_id, code, name, city) VALUES ($1, 'MRK', 'Mərkəzi filial', 'Bakı')`, [co.id]);
-        }
-        const branch = entry.branchCode ? await one(c, `SELECT id FROM branches WHERE company_id = $1 AND code = $2 AND deleted_at IS NULL`, [co.id, entry.branchCode]) : null;
-        if (entry.branchCode && !branch) return { error: `Branch ${entry.branchCode} from access-emails.txt does not exist` };
-        const role = await one(c, `SELECT id FROM roles WHERE company_id IS NULL AND code = $1`, [entry.role]);
-        const name = ident.split('@')[0]!.replace(/[._-]+/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
-        u = await one(
-          c,
-          `INSERT INTO users (company_id, branch_id, role_id, full_name, email, status) VALUES ($1, $2, $3, $4, $5, 'active')
-           RETURNING id, company_id, email, status, $6::text AS role`,
-          [co.id, branch?.id ?? null, role.id, name, entry.email, entry.role],
-        );
-        await this.audit.record(c, { companyId: co.id, actorUserId: u.id, action: 'user.created', entityType: 'user', entityId: u.id, after: { email: entry.email, role: entry.role, via: 'access-emails.txt' } });
-      }
+      const f = await this.findOrProvision(c, ident, info);
+      if ('error' in f) return f;
+      const u = f.user;
       if (u.status === 'disabled') return { error: GENERIC };
       const token = randomBytes(32).toString('base64url');
       const s = await one(
@@ -150,6 +165,46 @@ export class AuthService {
     });
     if ('error' in r) throw new HttpException({ message: r.error }, HttpStatus.UNAUTHORIZED);
     return r;
+  }
+
+  /**
+   * Email + one-time code (LOGIN_MODE=email_otp), step 1. Only allowed emails (see findOrProvision) get a
+   * code, and it is always sent to the email stored for that user, never to an address typed by the visitor
+   * (an account code therefore also sends to the stored email). Step 2 is verifyOtp, as in password mode.
+   */
+  async emailLogin(
+    identifier: string,
+    info: ClientInfo,
+  ): Promise<{ token: string; maskedEmail: string; otpExpiresInSec: number }> {
+    if (!this.mail.configured && this.env.NODE_ENV === 'production' && !this.env.DEMO_SHOW_OTP_IN_LOGS) {
+      throw new HttpException({ message: CANNOT_SEND }, HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    const ident = identifier.trim();
+    const outcome = await this.db.platform(async (c) => {
+      const f = await this.findOrProvision(c, ident, info);
+      if ('error' in f) return { error: f.error, status: HttpStatus.UNAUTHORIZED };
+      const u = f.user;
+      if (u.status === 'disabled') {
+        await this.event(c, { userId: u.id, companyId: u.company_id, identifier: ident, event: 'disabled_account' }, info);
+        return { error: NOT_ALLOWED, status: HttpStatus.UNAUTHORIZED };
+      }
+      if (u.locked_until && new Date(u.locked_until) > new Date()) {
+        await this.event(c, { userId: u.id, companyId: u.company_id, identifier: ident, event: 'locked' }, info);
+        return { error: 'Account is temporarily locked after failed attempts. Try again later.', status: HttpStatus.LOCKED };
+      }
+      const token = randomBytes(32).toString('base64url');
+      const s = await one(
+        c,
+        `INSERT INTO user_sessions (user_id, company_id, token_hash, state, ip, user_agent, expires_at)
+         VALUES ($1, $2, $3, 'otp_pending', $4, $5, now() + make_interval(mins => $6)) RETURNING id`,
+        [u.id, u.company_id, hashToken(token), info.ip, info.userAgent, LIMITS.pendingSessionMinutes],
+      );
+      const sent = await this.issueOtp(c, u, s.id, info, ident);
+      if ('error' in sent) return sent;
+      return { token, maskedEmail: maskEmail(u.email), otpExpiresInSec: LIMITS.otpValidMinutes * 60 };
+    });
+    if ('error' in outcome) throw new HttpException({ message: outcome.error }, outcome.status);
+    return outcome;
   }
 
   /** Step 1: password. On success creates an otp_pending session and emails a code. */
@@ -305,7 +360,7 @@ export class AuthService {
       `INSERT INTO otp_verifications (user_id, session_id, code_hash, expires_at) VALUES ($1, $2, $3, now() + make_interval(mins => $4))`,
       [u.id, sessionId, this.otpHash(sessionId, code), LIMITS.otpValidMinutes],
     );
-    await this.mail.send(
+    const delivery = await this.mail.send(
       c,
       u.company_id,
       u.email,
@@ -320,6 +375,16 @@ export class AuthService {
       this.log.warn(
         `${this.env.DEMO_SHOW_OTP_IN_LOGS ? 'DEMO_SHOW_OTP_IN_LOGS' : 'DEV ONLY (no SMTP)'}: OTP for ${u.email} is ${code}`,
       );
+    }
+    // Never tell someone "code sent" when it was not: a failed send, or no SMTP in production (unless the
+    // DEMO_SHOW_OTP_IN_LOGS opt-in prints it), voids the code and reports the problem.
+    const undeliverable =
+      delivery === 'failed' ||
+      (delivery === 'logged_only' && this.env.NODE_ENV === 'production' && !this.env.DEMO_SHOW_OTP_IN_LOGS);
+    if (undeliverable) {
+      await c.query(`UPDATE otp_verifications SET voided_at = now() WHERE session_id = $1 AND consumed_at IS NULL`, [sessionId]);
+      await this.event(c, { userId: u.id, companyId: u.company_id, identifier: ident, event: 'otp_send_failed' }, info);
+      return { error: CANNOT_SEND, status: HttpStatus.SERVICE_UNAVAILABLE };
     }
     await this.event(
       c,
@@ -498,7 +563,8 @@ export class AuthService {
         permissions: set,
         theme: s.theme,
         locale: s.preferred_locale,
-        mustChangePassword: s.must_change_password,
+        // Without passwords (email_otp / open) there is nothing to change, so the flag must not block anyone.
+        mustChangePassword: loginMode(this.env) === 'password_otp' && s.must_change_password,
         companyName: s.company_name,
         branchName: s.branch_name,
       };

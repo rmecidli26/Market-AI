@@ -28,10 +28,10 @@ export default function Expiry() {
       <PageHead title={t('e.title')} sub={t('e.hint')}>
         <div className="tabs">
           <button className={view === 'board' ? 'on' : ''} onClick={() => setView('board')}>
-            Kanban
+            {t('e.board')}
           </button>
           <button className={view === 'table' ? 'on' : ''} onClick={() => setView('table')}>
-            {t('p.batches')}
+            {t('e.list')}
           </button>
         </div>
         <BranchSelect value={branch} onChange={setBranch} branches={branches.data ?? []} />

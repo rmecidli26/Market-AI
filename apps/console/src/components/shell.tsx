@@ -6,6 +6,7 @@ import { formatDateTime, LOCALES, type TKey } from '@/lib/i18n';
 import { Icon, Logo } from './icons';
 import { useSession } from './session';
 import { Toaster } from './ui';
+import { Motion } from './motion';
 
 interface Leaf {
   path: string;
@@ -259,6 +260,7 @@ export function Shell({ children }: { children: ReactNode }) {
         {children}
       </main>
       <Toaster />
+      <Motion />
     </div>
   );
 }

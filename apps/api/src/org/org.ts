@@ -24,6 +24,7 @@ import { CurrentUser, RequirePermissions, type AuthUser } from '../common/auth-u
 import { Db, one, rows, type Tx } from '../common/db.service';
 import { parse } from '../common/http';
 import { MailService } from '../notify/mail.service';
+import { loadEnv, loginMode } from '../config/env';
 
 export const THEMES = [
   'navy-gold',
@@ -76,6 +77,9 @@ const UserUpdate = UserCreate.partial().extend({
 
 @Injectable()
 export class OrgService {
+  /** With email sign-in there are no passwords: new employees get a welcome email instead of a temporary password. */
+  private readonly passwordless = loginMode(loadEnv()) !== 'password_otp';
+
   constructor(
     private readonly db: Db,
     private readonly audit: AuditService,
@@ -171,22 +175,31 @@ export class OrgService {
         one(p, `SELECT 1 FROM users WHERE email = $1`, [b.email]),
       );
       if (exists) throw new ConflictException('This email is already used');
-      const temp = temporaryPassword();
+      const temp = this.passwordless ? null : temporaryPassword();
       const user = await one(
         c,
         `INSERT INTO users (company_id, branch_id, role_id, full_name, email, password_hash, status, preferred_locale, must_change_password)
-         VALUES ($1, $2, $3, $4, $5, $6, 'active', $7, true) RETURNING id, account_code`,
+         VALUES ($1, $2, $3, $4, $5, $6, 'active', $7, $8) RETURNING id, account_code`,
         [
           u.companyId,
           branchRole ? b.branchId : null,
           await this.roleId(c, b.role),
           b.fullName,
           b.email,
-          await hashPassword(temp),
+          temp ? await hashPassword(temp) : null,
           b.locale ?? null,
+          temp !== null,
         ],
       );
-      const delivery = await this.mail.send(
+      const delivery = temp === null
+        ? await this.mail.send(
+            c,
+            u.companyId,
+            b.email,
+            'Market AI hesabınız / Your Market AI account',
+            `Salam ${b.fullName},\n\nSizə Market AI-a giriş icazəsi verildi. Daxil olmaq üçün giriş səhifəsində bu emaili yazın: hər girişdə emailinizə birdəfəlik kod göndəriləcək. Şifrə lazım deyil.\nHesab kodunuz: ${user.account_code}\n\nYou now have access to Market AI. Sign in with this email address; a one-time code is emailed to you each time. No password is needed.\nAccount code: ${user.account_code}`,
+          )
+        : await this.mail.send(
         c,
         u.companyId,
         b.email,
@@ -264,6 +277,7 @@ export class OrgService {
   }
 
   resetPassword(u: AuthUser, id: string) {
+    if (this.passwordless) throw new BadRequestException('Passwords are not used: sign-in is by email code');
     return this.db.tx(u, async (c) => {
       const cur = await one(
         c,

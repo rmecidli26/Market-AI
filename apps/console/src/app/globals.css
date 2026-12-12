@@ -1716,3 +1716,114 @@ tfoot td {
   padding-top: 12px;
   background: var(--surface2);
 }
+
+/* ───────── motion (components/motion.tsx) ───────── */
+/* Entrance: only hidden once the script is running (.motion-ready), so nothing stays invisible without it. */
+.motion-ready .m-wait {
+  opacity: 0;
+}
+.motion-ready .m-wait.m-in {
+  animation: m-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--m-delay, 0ms) both;
+}
+@keyframes m-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Tilt: the pointer's half leans back, the opposite edge is the hinge. */
+.m-tilt,
+.m-settle {
+  transform: perspective(1100px) rotateX(var(--m-rx, 0deg)) rotateY(var(--m-ry, 0deg));
+  transform-origin: var(--m-ox, 50%) var(--m-oy, 50%);
+  will-change: transform;
+}
+.m-tilt {
+  transition:
+    transform 0.12s ease-out,
+    box-shadow 0.25s ease;
+  box-shadow:
+    var(--shadow),
+    0 18px 40px -22px color-mix(in srgb, var(--primary) 55%, transparent);
+  z-index: 1;
+}
+.m-settle {
+  transition:
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.45s ease;
+}
+/* Soft light that follows the pointer on tiles and banners (they already clip their content). */
+.ktile::after,
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(
+    circle at var(--m-gx, 50%) var(--m-gy, 50%),
+    rgba(255, 255, 255, 0.22),
+    transparent 55%
+  );
+}
+.ktile.m-tilt::after,
+.hero.m-tilt::after {
+  opacity: 1;
+}
+
+/* Small touches */
+.nav a {
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s ease;
+}
+.nav a:hover:not(.active) {
+  transform: translateX(3px);
+}
+.btn {
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.1s ease,
+    box-shadow 0.15s ease;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.iconbtn {
+  transition:
+    transform 0.15s ease,
+    background 0.15s ease;
+}
+.iconbtn:hover {
+  transform: translateY(-1px);
+}
+tbody tr {
+  transition: background 0.15s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-ready .m-wait {
+    opacity: 1;
+  }
+  .m-tilt,
+  .m-settle,
+  .motion-ready .m-wait.m-in {
+    animation: none !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .nav a:hover:not(.active),
+  .iconbtn:hover,
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
+}

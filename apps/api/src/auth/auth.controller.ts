@@ -1,9 +1,9 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { CurrentUser, Public, type AuthUser } from '../common/auth-user';
 import { parse } from '../common/http';
-import { loadEnv } from '../config/env';
+import { loadEnv, loginMode } from '../config/env';
 import { AuthService, homeFor, LIMITS, SESSION_COOKIE, type ClientInfo } from './auth.service';
 
 const info = (req: Request): ClientInfo => ({ ip: req.ip ?? null, userAgent: req.get('user-agent') ?? null });
@@ -11,7 +11,7 @@ const info = (req: Request): ClientInfo => ({ ip: req.ip ?? null, userAgent: req
 @Controller('auth')
 export class AuthController {
   private readonly prod = loadEnv().NODE_ENV === 'production';
-  private readonly openLogin = loadEnv().OPEN_LOGIN;
+  private readonly mode = loginMode(loadEnv());
   constructor(private readonly auth: AuthService) {}
 
   private setCookie(res: Response, token: string, maxAgeMin: number) {
@@ -22,11 +22,17 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   async login(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    if (this.openLogin) {
+    if (this.mode === 'open') {
       const o = parse(z.object({ identifier: z.string().min(1).max(200) }), body);
       const r = await this.auth.openLogin(o.identifier, info(req));
       this.setCookie(res, r.token, LIMITS.absoluteHours * 60);
       return { otpRequired: false, home: r.home };
+    }
+    if (this.mode === 'email_otp') {
+      const o = parse(z.object({ identifier: z.string().min(1).max(200) }), body);
+      const r = await this.auth.emailLogin(o.identifier, info(req));
+      this.setCookie(res, r.token, LIMITS.pendingSessionMinutes);
+      return { otpRequired: true, maskedEmail: r.maskedEmail, otpExpiresInSec: r.otpExpiresInSec };
     }
     const b = parse(z.object({ identifier: z.string().min(1).max(200), password: z.string().min(1).max(200) }), body);
     const r = await this.auth.login(b.identifier, b.password, info(req));
@@ -38,7 +44,7 @@ export class AuthController {
   @Public()
   @Get('config')
   config() {
-    return { openLogin: this.openLogin };
+    return { openLogin: this.mode === 'open', mode: this.mode };
   }
 
   @Public()
@@ -81,6 +87,7 @@ export class AuthController {
   @Post('password')
   @HttpCode(200)
   async password(@CurrentUser() u: AuthUser, @Body() body: unknown) {
+    if (this.mode !== 'password_otp') throw new BadRequestException('Passwords are not used: sign-in is by email code');
     const b = parse(z.object({ current: z.string().min(1), next: z.string().min(1).max(200) }), body);
     await this.auth.changePassword(u, b.current, b.next);
     return { ok: true };

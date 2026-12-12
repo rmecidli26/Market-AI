@@ -198,6 +198,27 @@ async function seedFullCatalog(c: PoolClient, companyId: string, branchIds: Map<
   const day = (offset: number) => new Date(Date.parse(today) + offset * 86_400_000).toISOString().slice(0, 10);
   const branchFactor: Record<string, number> = { NRM: 1.25, YSL: 1, SMG: 0.7, XTI: 1.1, GNC: 0.9 };
   const DAYS = 90;
+  // Store traffic shared by every product on a day: weather, paydays, a slow upward trend and the
+  // December run-up. Without it the per-product noise averages out and the totals look artificial.
+  const dayFactor = new Map<number, number>();
+  for (let k = DAYS; k >= 1; k--) {
+    const d = new Date(Date.parse(today) - k * 86_400_000);
+    const dom = d.getUTCDate();
+    const trend = 1 + (DAYS - k) * 0.0009;
+    const payday = dom <= 2 || dom === 15 || dom === 16 ? 1.07 : 1;
+    const december = d.getUTCMonth() === 11 ? 1 + dom * 0.006 : 1;
+    const weather = r() < 0.1 ? between(0.78, 0.9) : r() < 0.06 ? between(1.08, 1.18) : 1;
+    dayFactor.set(k, trend * payday * december * weather * between(0.9, 1.1));
+  }
+  const WEEKDAY = [1.1, 0.93, 0.9, 0.94, 0.97, 1.06, 1.2]; // Sun..Sat
+  const branchDay = new Map<string, Map<number, number>>();
+  const branchWeek = new Map<string, number[]>();
+  for (const code of branchIds.keys()) {
+    const m = new Map<number, number>();
+    for (let k = DAYS; k >= 1; k--) m.set(k, between(0.9, 1.1));
+    branchDay.set(code, m);
+    branchWeek.set(code, WEEKDAY.map((w) => w * between(0.95, 1.05)));
+  }
   // Category tree: top-level categories, then subcategories under them (products point at the subcategory).
   const cats = new Map<string, string>();
   const catId = async (name: string, max: number, parent: string | null) =>
@@ -284,8 +305,8 @@ async function seedFullCatalog(c: PoolClient, companyId: string, branchIds: Map<
       for (let k = DAYS; k >= 1; k--) {
         const d = day(-k);
         const wd = new Date(d).getUTCDay();
-        const weekly = wd === 5 || wd === 6 ? 1.3 : wd === 0 ? 1.15 : 0.9;
-        const holiday = seasonal && k <= 14 ? 1.18 : 1;
+        const weekly = branchWeek.get(code)![wd]! * dayFactor.get(k)! * branchDay.get(code)!.get(k)!;
+        const holiday = seasonal && k <= 14 ? 1.12 : 1;
         const { price, promo } = priceAt(k);
         const lift = Math.pow(price / regular, -2.2);
         const q = Math.max(0, Math.round(base * weekly * holiday * lift * between(0.7, 1.3)));
@@ -317,7 +338,7 @@ async function seedFullCatalog(c: PoolClient, companyId: string, branchIds: Map<
       inv.loc.push(`R${1 + (idx % 8)}-${1 + (idx % 5)}`);
       // Short-life goods always have a batch close to expiry; long-life goods only sometimes.
       const shortLife = shelf <= 30;
-      const near = shortLife ? Math.min(shelf - 1, [1, 2, 3, 4, 6, 9][int(0, 5)]!) : r() < 0.12 ? int(3, 18) : int(25, Math.max(26, Math.round(shelf * 0.6)));
+      const near = shortLife ? Math.min(shelf - 1, [1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 12, 14][int(0, 15)]!) : r() < 0.12 ? int(3, 18) : int(25, Math.max(26, Math.round(shelf * 0.6)));
       const overstock = r() < 0.4 ? between(1.6, 2.6) : between(0.5, 1);
       const nearQty = Math.max(3, Math.round(perDay * Math.min(near, 14) * overstock));
       bt.b.push(bid, bid);

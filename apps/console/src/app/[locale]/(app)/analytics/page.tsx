@@ -251,13 +251,16 @@ export default function Analytics() {
                           </div>
                         </td>
                         <td className="right nowrap">
-                          <PriceChange then={Number(v.price_then)} now={Number(v.selling_price)} />
+                          <PriceChange then={Number(v.price_then)} now={Number(v.selling_price)} label={t('an2.priceThen', { n: data.days })} />
                         </td>
                         <td className="right">{v.units.toLocaleString('en-US')}</td>
                         <td className="right">{azn(v.revenue)}</td>
                         <td className="right up">{azn(v.profit)}</td>
                         <td className="right">{v.stock}</td>
-                        <td>
+                        <td title={t('an2.shareHint')}>
+                          <div className="small right nowrap">
+                            {tot.revenue ? ((Number(v.revenue) / tot.revenue) * 100).toFixed(1) : '0.0'}%
+                          </div>
                           <div className="bar">
                             <span style={{ width: `${(Number(v.revenue) / maxVariant) * 100}%` }} />
                           </div>
@@ -268,7 +271,7 @@ export default function Analytics() {
                 </table>
               </div>
             </Card>
-            <div className="grid">
+            <div className="grid" style={{ position: 'sticky', top: 16, alignSelf: 'start' }}>
               <Card title={t('an2.byBranch')}>
                 <div className="stack">
                   {data.byBranch.map((b: any) => (
@@ -362,15 +365,20 @@ export default function Analytics() {
   );
 }
 
-function PriceChange({ then, now }: { then: number; now: number }) {
+function PriceChange({ then, now, label }: { then: number; now: number; label: string }) {
   const d = then > 0 ? ((now - then) / then) * 100 : 0;
   return (
-    <span title={`${azn(then)} → ${azn(now)}`}>
+    <span title={`${label}: ${azn(then)} → ${azn(now)}`}>
       <b>{azn(now)}</b>
       {Math.abs(d) >= 0.5 && (
         <span className={`small ${d > 0 ? 'down' : 'up'}`} style={{ marginLeft: 6 }}>
           {d > 0 ? '▲' : '▼'} {Math.abs(d).toFixed(0)}%
         </span>
+      )}
+      {Math.abs(d) >= 0.5 && (
+        <div className="small faint nowrap">
+          {label}: {azn(then)}
+        </div>
       )}
     </span>
   );

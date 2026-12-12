@@ -17,7 +17,40 @@
 
 Siyahıda olmayan email "Bu email üçün giriş icazəsi yoxdur" cavabı alır və bu cəhd Təhlükəsizlik jurnalına düşür.
 
-**OTP sonra:** `OPEN_LOGIN=false` edib SMTP (Brevo) qoşanda eyni icazəli emaillərə giriş kodu göndəriləcək. Siyahılar dəyişmir.
+## Email + birdəfəlik kod ilə giriş (`LOGIN_MODE=email_otp`)
+
+Şifrə yoxdur: adam emailini (və ya `MA-…` hesab kodunu) yazır, sistem həmin emailə 6 rəqəmli kod göndərir, kodu yazan daxil olur.
+
+- Kod **yalnız icazəli emaillərə** göndərilir: İşçilər bölməsindəki aktiv işçilər və `access-emails.txt` / `ACCESS_EMAILS` siyahısı. Başqa email yazılanda kod göndərilmir, "Bu email üçün giriş icazəsi yoxdur" cavabı verilir və cəhd Təhlükəsizlik → Girişlər jurnalına `unknown_account` kimi düşür.
+- Kod həmişə **bazada saxlanan emailə** gedir, ziyarətçinin yazdığı ünvana yox. Hesab kodu yazılsa da kod işçinin öz emailinə gedir.
+- Deaktiv işçi kod ala bilmir.
+- Kod 5 dəqiqə etibarlıdır və bir dəfə işləyir. 5 səhv cəhddən sonra kod ləğv olunur. Bir emailə 15 dəqiqədə ən çox 3 kod, bir IP-dən saatda 20 kod göndərilir.
+- Email göndərilə bilməyəndə (SMTP xətası, prod-da SMTP yoxdursa) sistem "kod göndərildi" demir: `503` cavabı verir və `otp_send_failed` jurnala yazılır.
+- Bu rejimdə şifrə istifadə olunmur: İşçilər bölməsindən yeni işçi əlavə edəndə ona müvəqqəti şifrə yox, "bu emaillə daxil olun" məktubu gedir; "Şifrəni sıfırla" düyməsi görünmür.
+
+Necə qoşmaq olar:
+
+1. `.env`-də SMTP-ni doldurun (məsələn Brevo):
+
+   ```
+   SMTP_HOST=smtp-relay.brevo.com
+   SMTP_PORT=587
+   SMTP_SECURE=false
+   SMTP_USER=<Brevo SMTP login>
+   SMTP_PASS=<Brevo SMTP key>
+   SMTP_FROM=Market AI <sizin-tesdiqli-emailiniz@domen.az>
+   ```
+
+2. Giriş rejimini seçin:
+
+   ```
+   LOGIN_MODE=email_otp
+   ```
+
+3. İcazəli emailləri yazın: İşçilər bölməsindən əlavə edin və ya `access-emails.txt` faylına (`email rol filial` formatında).
+4. API-ni yenidən başladın (`pnpm dev`). Giriş səhifəsində artıq yalnız email sahəsi və "Kod göndər" düyməsi olacaq.
+
+SMTP qurulmayıbsa, development rejimində kod API konsoluna yazılır (yoxlamaq üçün). Prod-da SMTP olmadan kod göndərilmir və giriş mümkün olmur; bunu bilərəkdən yoxlamaq üçün yalnız demo serverdə `DEMO_SHOW_OTP_IN_LOGS=true` edin (real məlumatla heç vaxt).
 
 ## Kiberhücumlara qarşı nə edilib
 

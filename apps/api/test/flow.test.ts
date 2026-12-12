@@ -39,6 +39,7 @@ beforeAll(async () => {
   db = await createTestDb();
   process.env.DATABASE_URL = db.url;
   process.env.OPEN_LOGIN = 'false'; // these tests cover the password + OTP flow
+  process.env.LOGIN_MODE = 'password_otp';
   await seedDemo(db.pool);
   const moduleRef = await Test.createTestingModule({ imports: [AppModule.register()] }).overrideProvider(MailService).useValue(fakeMail).compile();
   app = moduleRef.createNestApplication();

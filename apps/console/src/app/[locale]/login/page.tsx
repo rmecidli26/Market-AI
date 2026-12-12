@@ -1,10 +1,12 @@
 'use client';
 import { use, useEffect, useState } from 'react';
 import { Icon, Logo } from '@/components/icons';
+import { Motion } from '@/components/motion';
 import { api, errorText } from '@/lib/api';
 import { isLocale, LOCALES, translate, type Locale, type TKey } from '@/lib/i18n';
 
 type Step = 'password' | 'otp' | 'change';
+type LoginMode = 'email_otp' | 'password_otp' | 'open';
 
 export default function LoginPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: raw } = use(params);
@@ -22,22 +24,24 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
   const [home, setHome] = useState('/dashboard');
 
   // null = still asking the server which sign-in it uses (a sleeping free server can take a minute).
-  const [open, setOpen] = useState<boolean | null>(null);
+  // email_otp = email + emailed code (no password); password_otp = password + code; open = no code (demo).
+  const [mode, setMode] = useState<LoginMode | null>(null);
   useEffect(() => {
     let stop = false;
     const ask = (tries: number) =>
-      api<{ openLogin: boolean }>('/auth/config')
-        .then((c) => !stop && setOpen(!!c.openLogin))
+      api<{ openLogin: boolean; mode?: LoginMode }>('/auth/config')
+        .then((c) => !stop && setMode(c.mode ?? (c.openLogin ? 'open' : 'password_otp')))
         .catch(() => {
           if (stop) return;
           if (tries > 0) setTimeout(() => ask(tries - 1), 4000);
-          else setOpen(false);
+          else setMode('password_otp');
         });
     ask(30);
     return () => {
       stop = true;
     };
   }, []);
+  const needsPassword = mode === 'password_otp';
   useEffect(() => {
     // Already signed in? Go straight in.
     api('/auth/me')
@@ -63,7 +67,7 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
   const submitPassword = () =>
     run(async () => {
       const r = await api<{ maskedEmail: string; otpRequired: boolean; home?: string }>('/auth/login', {
-        body: open ? { identifier } : { identifier, password },
+        body: needsPassword ? { identifier, password } : { identifier },
       });
       if (r.otpRequired === false) {
         window.location.href = `/${locale}${r.home ?? '/dashboard'}`;
@@ -88,6 +92,7 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
 
   return (
     <div className="auth-wrap">
+      <Motion />
       <div className="auth-hero">
         <div className="big">
           <span style={{ color: 'var(--accent)' }}>
@@ -156,12 +161,14 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
                   required
                 />
               </label>
-              {open === null ? (
+              {mode === null ? (
                 <div className="notice small row">
                   <span className="spin" /> {t('auth.connecting')}
                 </div>
-              ) : open ? (
+              ) : mode === 'open' ? (
                 <div className="notice warn small">{t('auth.openLogin')}</div>
+              ) : mode === 'email_otp' ? (
+                <div className="notice small">{t('auth.emailOtp')}</div>
               ) : (
                 <label className="field">
                   <span>{t('auth.password')}</span>
@@ -174,8 +181,8 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
                   />
                 </label>
               )}
-              <button className="btn primary" disabled={busy || open === null}>
-                {busy ? <span className="spin" /> : t('auth.continue')}
+              <button className="btn primary" disabled={busy || mode === null}>
+                {busy ? <span className="spin" /> : mode === 'email_otp' ? t('auth.sendCode') : t('auth.continue')}
               </button>
               <div className="small faint row">
                 <Icon name="shield" size={14} /> {t('auth.secure')}
