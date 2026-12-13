@@ -37,7 +37,7 @@ export default function Companies() {
                 <div className="row small muted" style={{ gap: 8 }}>
                   <span className="mono">{c.code}</span>
                   <Badge kind={c.status === 'active' ? 'ok' : 'bad'}>{c.status}</Badge>
-                  {c.is_demo && <Badge kind="demo">{t('c.demo')}</Badge>}
+                  
                 </div>
               </div>
             </div>

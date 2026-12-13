@@ -5,7 +5,7 @@ import { Icon, Logo } from '@/components/icons';
 import { ProductImage } from '@/components/product-image';
 import { useData, useSession } from '@/components/session';
 import { SimulatorModal } from '@/components/simulator';
-import { Badge, BranchSelect, ErrorBox, Loading, NoAccess, toast } from '@/components/ui';
+import { BranchSelect, ErrorBox, Loading, NoAccess, toast } from '@/components/ui';
 import { api, errorText } from '@/lib/api';
 import { azn, formatDate } from '@/lib/i18n';
 
@@ -176,16 +176,10 @@ export default function Dashboard() {
 
   return (
     <div className="grid">
-      {(me.scope !== 'branch' || k.has_demo) && (
+      {me.scope !== 'branch' && (
         <div className="row" style={{ justifyContent: 'space-between', marginTop: -6 }}>
           <div className="muted">
             {me.branchName ?? me.companyName}
-            {k.has_demo && (
-              <>
-                {' '}
-                <Badge kind="demo">{t('c.demo')}</Badge>
-              </>
-            )}
           </div>
           <BranchSelect value={branch} onChange={setBranch} branches={branches.data ?? []} />
         </div>

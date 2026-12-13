@@ -123,8 +123,8 @@ export class AiService {
          FROM product_batches pb JOIN product_variants v ON v.id = pb.variant_id JOIN products p ON p.id = v.product_id
          LEFT JOIN categories cat ON cat.id = p.category_id
          LEFT JOIN branch_inventory bi ON bi.branch_id = pb.branch_id AND bi.variant_id = pb.variant_id
-        WHERE pb.id = $1`,
-      [batchId],
+        WHERE pb.id = $1 AND pb.company_id = $2`,
+      [batchId, companyId],
     );
     if (
       !b ||
@@ -347,11 +347,11 @@ export class AiService {
       const batches = await rows(
         c,
         `SELECT sb.id FROM sellable_batches sb JOIN product_variants v ON v.id = sb.variant_id JOIN products p ON p.id = v.product_id
-          WHERE ($1::uuid IS NULL OR sb.branch_id = $1) AND ($2::uuid IS NULL OR p.group_id = $2)
+          WHERE sb.company_id = $4 AND ($1::uuid IS NULL OR sb.branch_id = $1) AND ($2::uuid IS NULL OR p.group_id = $2)
             AND sb.expires_on - (now() AT TIME ZONE 'Asia/Baku')::date <= $3
             AND NOT EXISTS (SELECT 1 FROM discount_proposals dp WHERE dp.batch_id = sb.id AND dp.status = 'approved')
           ORDER BY sb.expires_on`,
-        [branch, q.groupId || null, ANALYSE_WITHIN_DAYS],
+        [branch, q.groupId || null, ANALYSE_WITHIN_DAYS, u.companyId],
       );
       let proposed = 0;
       let monitored = 0;

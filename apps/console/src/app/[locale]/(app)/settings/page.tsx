@@ -14,6 +14,44 @@ export default function Settings() {
     <>
       <PageHead title={t('st.title')} />
       <div className="grid">
+        <div className="grid g2">
+          <Card title={t('st.profile')}>
+            <div id="profile" />
+            <ProfilePhoto />
+            <dl className="kv">
+              <dt>{t('em.fullName')}</dt>
+              <dd>{me.fullName}</dd>
+              <dt>{t('em.account')}</dt>
+              <dd className="mono">{me.accountCode}</dd>
+              <dt>{t('em.email')}</dt>
+              <dd>{me.email}</dd>
+              <dt>{t('em.role')}</dt>
+              <dd>{t(`role.${me.role}` as TKey)}</dd>
+              <dt>{t('st.language')}</dt>
+              <dd>
+                <select
+                  value={locale}
+                  style={{ width: 'auto' }}
+                  onChange={async (e) => {
+                    await api('/me/preferences', {
+                      method: 'PATCH',
+                      body: { locale: e.target.value },
+                    });
+                    window.location.href = `/${e.target.value}/settings`;
+                  }}
+                >
+                  {LOCALES.map((l) => (
+                    <option key={l} value={l}>
+                      {{ az: 'Azərbaycan', en: 'English', ru: 'Русский' }[l]}
+                    </option>
+                  ))}
+                </select>
+              </dd>
+            </dl>
+          </Card>
+          <PasswordCard />
+        </div>
+        {can('notification.manage') && <CompanySettings />}
         <div id="theme" />
         <Card title={t('st.theme')} sub={t('st.themeHint')}>
           {(['light', 'dark'] as const).map((mode) => (
@@ -57,44 +95,6 @@ export default function Settings() {
             </div>
           ))}
         </Card>
-        <div className="grid g2">
-          <Card title={t('st.profile')}>
-            <div id="profile" />
-            <ProfilePhoto />
-            <dl className="kv">
-              <dt>{t('em.fullName')}</dt>
-              <dd>{me.fullName}</dd>
-              <dt>{t('em.account')}</dt>
-              <dd className="mono">{me.accountCode}</dd>
-              <dt>{t('em.email')}</dt>
-              <dd>{me.email}</dd>
-              <dt>{t('em.role')}</dt>
-              <dd>{t(`role.${me.role}` as TKey)}</dd>
-              <dt>{t('st.language')}</dt>
-              <dd>
-                <select
-                  value={locale}
-                  style={{ width: 'auto' }}
-                  onChange={async (e) => {
-                    await api('/me/preferences', {
-                      method: 'PATCH',
-                      body: { locale: e.target.value },
-                    });
-                    window.location.href = `/${e.target.value}/settings`;
-                  }}
-                >
-                  {LOCALES.map((l) => (
-                    <option key={l} value={l}>
-                      {{ az: 'Azərbaycan', en: 'English', ru: 'Русский' }[l]}
-                    </option>
-                  ))}
-                </select>
-              </dd>
-            </dl>
-          </Card>
-          <PasswordCard />
-        </div>
-        {can('notification.manage') && <CompanySettings />}
       </div>
     </>
   );
@@ -286,7 +286,7 @@ function CompanySettings() {
               {t('st.test')}
             </button>
           </div>
-          {data.is_demo && <Badge kind="demo">{t('c.demo')}</Badge>}
+          
         </div>
       </Card>
     </div>

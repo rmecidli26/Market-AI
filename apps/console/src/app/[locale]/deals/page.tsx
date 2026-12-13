@@ -36,7 +36,7 @@ export default function Deals({ params }: { params: Promise<{ locale: string }> 
           </span>
           <div>
             <h1>{data?.store?.name ?? 'Market AI'}</h1>
-            {data?.store?.isDemo && <span className="badge demo">{t('c.demo')}</span>}
+            
           </div>
         </div>
         <select

@@ -23,18 +23,18 @@ function rng(seed: number) {
 }
 
 const PRODUCTS: { group: [string, string]; brand: string; category: [string, number]; name: string; full: string; variant: string; sku: string; size: [number, string]; cost: number; price: number; shelf: number; perDay: number }[] = [
-  { group: ['COCA-COLA', 'Coca-Cola'], brand: 'Coca-Cola', category: ['İçkilər', 40], name: 'Coca-Cola Original', full: 'DEMO Coca-Cola Original 0.5 L', variant: 'Original', sku: 'CC-ORIG-05', size: [0.5, 'l'], cost: 70, price: 120, shelf: 180, perDay: 14 },
-  { group: ['COCA-COLA', 'Coca-Cola'], brand: 'Coca-Cola', category: ['İçkilər', 40], name: 'Coca-Cola Original', full: 'DEMO Coca-Cola Original 1 L', variant: 'Original', sku: 'CC-ORIG-1L', size: [1, 'l'], cost: 110, price: 180, shelf: 180, perDay: 18 },
-  { group: ['COCA-COLA', 'Coca-Cola'], brand: 'Coca-Cola', category: ['İçkilər', 40], name: 'Coca-Cola Zero', full: 'DEMO Coca-Cola Zero 1 L', variant: 'Zero', sku: 'CC-ZERO-1L', size: [1, 'l'], cost: 115, price: 185, shelf: 180, perDay: 7 },
-  { group: ['COCA-COLA', 'Coca-Cola'], brand: 'Coca-Cola', category: ['İçkilər', 40], name: 'Coca-Cola Original', full: 'DEMO Coca-Cola Original 2 L', variant: 'Original', sku: 'CC-ORIG-2L', size: [2, 'l'], cost: 180, price: 290, shelf: 180, perDay: 9 },
-  { group: ['FINAL', 'Final süd məhsulları'], brand: 'Final', category: ['Süd məhsulları', 50], name: 'Final süd 3.2%', full: 'DEMO Final süd 3.2% 1 L', variant: '3.2%', sku: 'FN-MILK-1L', size: [1, 'l'], cost: 145, price: 220, shelf: 10, perDay: 22 },
-  { group: ['FINAL', 'Final süd məhsulları'], brand: 'Final', category: ['Süd məhsulları', 50], name: 'Final kefir 2.5%', full: 'DEMO Final kefir 2.5% 1 L', variant: '2.5%', sku: 'FN-KEFIR-1L', size: [1, 'l'], cost: 150, price: 230, shelf: 12, perDay: 11 },
-  { group: ['FINAL', 'Final süd məhsulları'], brand: 'Final', category: ['Süd məhsulları', 50], name: 'Final qatıq', full: 'DEMO Final qatıq 500 q', variant: 'Klassik', sku: 'FN-QATIQ-500', size: [500, 'g'], cost: 90, price: 145, shelf: 14, perDay: 9 },
-  { group: ['FINAL', 'Final süd məhsulları'], brand: 'Final', category: ['Süd məhsulları', 50], name: 'Final kəsmik', full: 'DEMO Final kəsmik 9% 400 q', variant: '9%', sku: 'FN-KESMIK-400', size: [400, 'g'], cost: 210, price: 330, shelf: 15, perDay: 5 },
-  { group: ['CHOREK', 'Çörək və un məmulatları'], brand: 'Bakı Çörək', category: ['Çörək', 60], name: 'Ağ çörək', full: 'DEMO Ağ çörək 600 q', variant: 'Klassik', sku: 'BR-WHITE-600', size: [600, 'g'], cost: 35, price: 60, shelf: 3, perDay: 40 },
-  { group: ['CHOREK', 'Çörək və un məmulatları'], brand: 'Bakı Çörək', category: ['Çörək', 60], name: 'Tam taxıl çörək', full: 'DEMO Tam taxıl çörək 500 q', variant: 'Tam taxıl', sku: 'BR-WHOLE-500', size: [500, 'g'], cost: 60, price: 110, shelf: 4, perDay: 12 },
-  { group: ['TOYUQ', 'Toyuq məhsulları'], brand: 'Ferma', category: ['Ət və toyuq', 45], name: 'Toyuq filesi', full: 'DEMO Toyuq filesi 1 kq', variant: 'Soyudulmuş', sku: 'CH-FILLET-1KG', size: [1, 'kg'], cost: 620, price: 890, shelf: 6, perDay: 6 },
-  { group: ['MEYVE', 'Meyvə şirələri'], brand: 'Sirab', category: ['İçkilər', 40], name: 'Alma şirəsi', full: 'DEMO Alma şirəsi 1 L', variant: 'Alma', sku: 'JC-APPLE-1L', size: [1, 'l'], cost: 140, price: 230, shelf: 120, perDay: 4 },
+  { group: ['COCA-COLA', 'Coca-Cola'], brand: 'Coca-Cola', category: ['İçkilər', 40], name: 'Coca-Cola Original', full: 'Coca-Cola Original 0.5 L', variant: 'Original', sku: 'CC-ORIG-05', size: [0.5, 'l'], cost: 70, price: 120, shelf: 180, perDay: 14 },
+  { group: ['COCA-COLA', 'Coca-Cola'], brand: 'Coca-Cola', category: ['İçkilər', 40], name: 'Coca-Cola Original', full: 'Coca-Cola Original 1 L', variant: 'Original', sku: 'CC-ORIG-1L', size: [1, 'l'], cost: 110, price: 180, shelf: 180, perDay: 18 },
+  { group: ['COCA-COLA', 'Coca-Cola'], brand: 'Coca-Cola', category: ['İçkilər', 40], name: 'Coca-Cola Zero', full: 'Coca-Cola Zero 1 L', variant: 'Zero', sku: 'CC-ZERO-1L', size: [1, 'l'], cost: 115, price: 185, shelf: 180, perDay: 7 },
+  { group: ['COCA-COLA', 'Coca-Cola'], brand: 'Coca-Cola', category: ['İçkilər', 40], name: 'Coca-Cola Original', full: 'Coca-Cola Original 2 L', variant: 'Original', sku: 'CC-ORIG-2L', size: [2, 'l'], cost: 180, price: 290, shelf: 180, perDay: 9 },
+  { group: ['FINAL', 'Final süd məhsulları'], brand: 'Final', category: ['Süd məhsulları', 50], name: 'Final süd 3.2%', full: 'Final süd 3.2% 1 L', variant: '3.2%', sku: 'FN-MILK-1L', size: [1, 'l'], cost: 145, price: 220, shelf: 10, perDay: 22 },
+  { group: ['FINAL', 'Final süd məhsulları'], brand: 'Final', category: ['Süd məhsulları', 50], name: 'Final kefir 2.5%', full: 'Final kefir 2.5% 1 L', variant: '2.5%', sku: 'FN-KEFIR-1L', size: [1, 'l'], cost: 150, price: 230, shelf: 12, perDay: 11 },
+  { group: ['FINAL', 'Final süd məhsulları'], brand: 'Final', category: ['Süd məhsulları', 50], name: 'Final qatıq', full: 'Final qatıq 500 q', variant: 'Klassik', sku: 'FN-QATIQ-500', size: [500, 'g'], cost: 90, price: 145, shelf: 14, perDay: 9 },
+  { group: ['FINAL', 'Final süd məhsulları'], brand: 'Final', category: ['Süd məhsulları', 50], name: 'Final kəsmik', full: 'Final kəsmik 9% 400 q', variant: '9%', sku: 'FN-KESMIK-400', size: [400, 'g'], cost: 210, price: 330, shelf: 15, perDay: 5 },
+  { group: ['CHOREK', 'Çörək və un məmulatları'], brand: 'Bakı Çörək', category: ['Çörək', 60], name: 'Ağ çörək', full: 'Ağ çörək 600 q', variant: 'Klassik', sku: 'BR-WHITE-600', size: [600, 'g'], cost: 35, price: 60, shelf: 3, perDay: 40 },
+  { group: ['CHOREK', 'Çörək və un məmulatları'], brand: 'Bakı Çörək', category: ['Çörək', 60], name: 'Tam taxıl çörək', full: 'Tam taxıl çörək 500 q', variant: 'Tam taxıl', sku: 'BR-WHOLE-500', size: [500, 'g'], cost: 60, price: 110, shelf: 4, perDay: 12 },
+  { group: ['TOYUQ', 'Toyuq məhsulları'], brand: 'Ferma', category: ['Ət və toyuq', 45], name: 'Toyuq filesi', full: 'Toyuq filesi 1 kq', variant: 'Soyudulmuş', sku: 'CH-FILLET-1KG', size: [1, 'kg'], cost: 620, price: 890, shelf: 6, perDay: 6 },
+  { group: ['MEYVE', 'Meyvə şirələri'], brand: 'Sirab', category: ['İçkilər', 40], name: 'Alma şirəsi', full: 'Alma şirəsi 1 L', variant: 'Alma', sku: 'JC-APPLE-1L', size: [1, 'l'], cost: 140, price: 230, shelf: 120, perDay: 4 },
 ];
 
 /**
@@ -47,20 +47,20 @@ export async function seedDemo(pool: Pool, opts: { password?: string; catalog?: 
   const hash = await hashPassword(password);
   return withTenant(pool, { platformAdmin: true }, async (c) => {
     const { rows } = await c.query<{ id: string }>(
-      `INSERT INTO companies (code, name, is_demo) VALUES ($1, 'DEMO Market (demo data)', true)
+      `INSERT INTO companies (code, name, is_demo) VALUES ($1, 'Market AI', true)
        ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
       [DEMO_COMPANY_CODE],
     );
     const companyId = rows[0]!.id;
     await c.query(`INSERT INTO company_settings (company_id) VALUES ($1) ON CONFLICT DO NOTHING`, [companyId]);
     const branches = [
-      ['NRM', 'DEMO Nərimanov', 'Bakı', 'Təbriz küç. (demo ünvan)', 40.4093, 49.8671],
-      ['YSL', 'DEMO Yasamal', 'Bakı', 'Şərifzadə küç. (demo ünvan)', 40.3837, 49.8155],
-      ['SMG', 'DEMO Sumqayıt', 'Sumqayıt', 'Sülh küç. (demo ünvan)', 40.5897, 49.6686],
+      ['NRM', 'Nərimanov', 'Bakı', 'Təbriz küç.', 40.4093, 49.8671],
+      ['YSL', 'Yasamal', 'Bakı', 'Şərifzadə küç.', 40.3837, 49.8155],
+      ['SMG', 'Sumqayıt', 'Sumqayıt', 'Sülh küç.', 40.5897, 49.6686],
       ...(opts.catalog === 'full'
         ? ([
-            ['XTI', 'DEMO Xətai', 'Bakı', 'Babək pr. (demo ünvan)', 40.3836, 49.8854],
-            ['GNC', 'DEMO Gənclik', 'Bakı', 'Atatürk pr. (demo ünvan)', 40.4005, 49.8512],
+            ['XTI', 'Xətai', 'Bakı', 'Babək pr.', 40.3836, 49.8854],
+            ['GNC', 'Gənclik', 'Bakı', 'Atatürk pr.', 40.4005, 49.8512],
           ] as const)
         : []),
     ] as const;
@@ -74,12 +74,12 @@ export async function seedDemo(pool: Pool, opts: { password?: string; catalog?: 
     const branchIds = new Map((await c.query(`SELECT code, id FROM branches WHERE company_id = $1`, [companyId])).rows.map((r) => [r.code, r.id]));
     const roleId = async (code: string) => (await c.query<{ id: string }>('SELECT id FROM roles WHERE company_id IS NULL AND code = $1', [code])).rows[0]!.id;
     const users = [
-      ['company_admin', null, 'DEMO Leyla Həsənova', 'leyla.hasanova@demo.market-ai.test'],
-      ['company_admin', null, 'DEMO Elvin Babayev (HQ təsdiq)', 'elvin.babayev@demo.market-ai.test'],
-      ['branch_manager', 'NRM', 'DEMO Rəşad Quliyev', 'rashad.guliyev@demo.market-ai.test'],
-      ['branch_employee', 'NRM', 'DEMO Nigar Əliyeva', 'nigar.aliyeva@demo.market-ai.test'],
-      ['branch_manager', 'YSL', 'DEMO Tural Məmmədov', 'tural.mammadov@demo.market-ai.test'],
-      ['branch_employee', 'SMG', 'DEMO Aytən Kərimova', 'ayten.kerimova@demo.market-ai.test'],
+      ['company_admin', null, 'Leyla Həsənova', 'leyla.hasanova@demo.market-ai.test'],
+      ['company_admin', null, 'Elvin Babayev (HQ təsdiq)', 'elvin.babayev@demo.market-ai.test'],
+      ['branch_manager', 'NRM', 'Rəşad Quliyev', 'rashad.guliyev@demo.market-ai.test'],
+      ['branch_employee', 'NRM', 'Nigar Əliyeva', 'nigar.aliyeva@demo.market-ai.test'],
+      ['branch_manager', 'YSL', 'Tural Məmmədov', 'tural.mammadov@demo.market-ai.test'],
+      ['branch_employee', 'SMG', 'Aytən Kərimova', 'ayten.kerimova@demo.market-ai.test'],
     ] as const;
     for (const [role, branch, fullName, email] of users) {
       await c.query(
