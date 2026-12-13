@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './icons';
+import { CoverArt, coverBackground, PortraitHero, type CoverHero, type CoverKey } from './journal-covers';
 import { ProductArt } from './product-image';
 import { useSession } from './session';
 
@@ -28,6 +29,13 @@ export interface JMeta {
   date: string;
   count: number;
   holiday?: string | null;
+  cover?: CoverKey;
+  hero?: CoverHero | null;
+  hue?: number;
+  photo?: string | null;
+  /** Title and sub-title written for a special day (replace the design's own). */
+  title?: string | null;
+  sub?: string | null;
 }
 
 export const PER_PAGE = 9;
@@ -83,30 +91,30 @@ function Head({ meta, title }: { meta: JMeta; title: string }) {
 export function JPage({ data, meta }: { data: JPageData; meta: JMeta }) {
   const { t } = useSession();
   if (data.kind === 'blank') return <div className="jpage jblank" />;
+  const kind: CoverKey = meta.cover ?? 'classic';
+  const own = ['newyear', 'novruz', 'women', 'eid', 'valentine', 'neft', 'children', 'teacher', 'national'].includes(kind); // these designs have their own title
   if (data.kind === 'cover')
     return (
-      <div className="jpage jcover">
-        <div className="jorb o1" />
-        <div className="jorb o2" />
-        <div className="jorb o3" />
+      <div className={`jpage jcover cv-${kind}`} style={{ background: coverBackground(kind, meta.hue, meta.photo) }}>
+        <CoverArt kind={kind} hue={meta.hue} />
         <div className="jbrand big">
           <span className="jlogo">M</span> Market AI
         </div>
-        <div className="jbig">{t('j.coverTitle')}</div>
-        <div className="jcoversub">{t('j.coverSub')}</div>
+        <div className="jbig">{meta.title ?? (own ? t(`j.cv.${kind}.title` as any) : t('j.coverTitle'))}</div>
+        <div className="jcoversub">{meta.sub ?? (own ? t(`j.cv.${kind}.sub` as any) : t('j.coverSub'))}</div>
         <div className="jchips">
           <span>{meta.date}</span>
           <span>{t('j.products', { n: meta.count })}</span>
           {meta.holiday && <span>🎉 {meta.holiday}</span>}
         </div>
+        {kind === 'portrait' && meta.hero && <PortraitHero hero={meta.hero} />}
         <div className="jstore">{meta.store}</div>
       </div>
     );
   if (data.kind === 'back')
     return (
-      <div className="jpage jcover jbackcover">
-        <div className="jorb o1" />
-        <div className="jorb o3" />
+      <div className={`jpage jcover jbackcover cv-${kind}`} style={{ background: coverBackground(kind, meta.hue, meta.photo) }}>
+        <CoverArt kind={kind} hue={meta.hue} />
         <div className="jbrand big">
           <span className="jlogo">M</span> Market AI
         </div>

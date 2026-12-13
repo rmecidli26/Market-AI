@@ -13,7 +13,7 @@ change it (`403 PASSWORD_CHANGE_REQUIRED`).
 | Health        | `GET /health`                                                                                                                                                                                                                                    |
 | Auth          | `GET auth/config` (sign-in mode) · `POST auth/login` (email_otp: `{identifier}` → code to the stored email of an allowed user; password_otp: `{identifier, password}` → code, or 409 `PASSWORD_NOT_SET` for an allowed account without a password; open: `{identifier}` → session) · `POST auth/activate` (password_otp, first password only: `{identifier}` → code, then `POST auth/password` with `{next}`) · `POST auth/forgot` (password_otp: `{identifier}` → code first; after verifying, `POST auth/password` with `{next}` needs no old password) · `POST auth/otp/verify` · `POST auth/otp/resend` · `POST auth/logout` · `GET auth/me` · `POST auth/password`                                                                                      |
 | Catalog       | `GET catalog/meta` · `GET catalog/variants` · `GET catalog/variants/:id` · `GET catalog/barcode/:code` · `POST catalog/variants` · `DELETE catalog/variants/:id` (archives, never hard-deletes)                                                  |
-| Inventory     | `GET inventory/batches` · `GET inventory/movements` · `POST inventory/receipts` · `POST inventory/movements` (removals go through anomaly scoring and may be held) · `POST inventory/movements/:id/reverse` · `POST inventory/batches/:id/block` |
+| Inventory     | `GET inventory/batches` · `GET inventory/movements` · `POST inventory/receipts` · `POST inventory/movements` (removals go through anomaly scoring and may be held) · `POST inventory/movements/:id/reverse` · `POST inventory/batches/:id/block` · `POST inventory/expired/write-off` (bulk write-off of expired stock; needs `inventory.write_off` and `inventory.approve_removal`) |
 | Approvals     | `GET approvals` · `POST approvals/:id/decision` (no self-approval)                                                                                                                                                                               |
 | AI            | `POST ai/run` · `GET ai/simulate/:batchId` · `GET ai/proposals` · `POST ai/proposals/:id/decision` · `POST ai/proposals/:id/end` · `GET/PUT ai/config`                                                                                           |
 | Campaigns     | `GET campaigns` · `GET campaigns/:id` · `POST campaigns` · `POST campaigns/:id/decision` · `POST campaigns/:id/end`                                                                                                                              |
@@ -28,3 +28,10 @@ change it (`403 PASSWORD_CHANGE_REQUIRED`).
 
 SQL import only reads `INSERT` rows from the file; the SQL is never executed.
 Money is integer qapik (1 AZN = 100 qapik). Dates are `YYYY-MM-DD` in Asia/Baku.
+
+## Vaxtı keçmiş partiyalar
+
+- `GET /inventory/expired?branchId=` (`batch.view`): vaxtı keçmiş bütün partiyalar (hər status), filial üzrə və ya ümumi.
+- `POST /inventory/expired/purge` (`inventory.write_off` + `inventory.approve_removal`), body `{ ids: [uuid] }`: seçilən vaxtı keçmiş partiyaları bazadan həmişəlik silir. Partiya, onun stok hərəkətləri, endirim təklifləri, kampaniya sətirləri və köçürmə sorğuları silinir. Satış tarixçəsi qalır (partiya bağı təmizlənir). Silinənlərin xülasəsi `stock.expired_purge` audit qeydində saxlanır. Yalnız bu əməliyyat transaksiya daxilində `app.purging_batches = 'on'` qoyur; stok jurnalının digər bütün dəyişikliklərinə (UPDATE, TRUNCATE) qadağa qalır (migrasiya 0020).
+
+Şifrənin minimum uzunluğu 8 simvoldur (hərf və rəqəm).

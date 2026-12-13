@@ -97,3 +97,7 @@ Məhsul importunda (`products`) `image_url` sütunu var: məhsulun şəklinə ht
 ## Test CSV-ləri (`docs/test-csv`)
 
 `test1-*` 10 məhsul (6-sının vaxtı yaxındır), `test2-*` əlavə 6 yaxın vaxtlı məhsul. Hamısı `TST` filialı üçündür: Filiallar səhifəsində `TST` kodu ilə «Test filialı» yaradın. İdxal sırası: məhsullar → partiyalar → satışlar, sonra `AI analizini işə sal`.
+
+## Giriş səhifəsinin şəkli
+
+Giriş formasının yanında şəkil göstərilir. Varsayılan olaraq çəkilmiş biznes şəkli (şəhər silueti, analitika paneli, artım qrafiki) çıxır. Öz real fotonuzu qoymaq üçün şəkli `apps/console/public/login-hero.jpg` adı ilə əlavə edin (təklif olunan ölçü 1200×880, yatay). Fayl varsa avtomatik o göstərilir, yoxdursa rəsm qalır. Şəkil üçün öz çəkdiyiniz və ya istifadə hüququ olan foto seçin.

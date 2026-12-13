@@ -140,6 +140,7 @@ export function Shell({ children }: { children: ReactNode }) {
         { path: '/tasks', label: 'nav.tasks', scope: ['branch'] },
         { path: '/inventory', label: 'nav.inventory', perm: ['batch.view'] },
         { path: '/expiry', label: 'nav.expiry', perm: ['batch.view'] },
+        { path: '/expired', label: 'nav.expired', perm: ['batch.view'] },
       ],
     },
     {
@@ -337,6 +338,7 @@ function Topbar() {
     ['nav.products', '/products'],
     ['nav.inventory', '/inventory'],
     ['nav.expiry', '/expiry'],
+    ['nav.expired', '/expired'],
     ['nav.discounts', '/discounts'],
     ['nav.simulator', '/simulator'],
     ['nav.campaigns', '/campaigns'],

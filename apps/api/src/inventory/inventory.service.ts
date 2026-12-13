@@ -260,6 +260,105 @@ export class InventoryService {
     });
   }
 
+  /**
+   * Writes off every expired batch that still has stock in scope. Held back for people who may approve removals
+   * (HQ): a bulk write-off skips the per-item review, so it needs the approver permission as well.
+   */
+  writeOffExpired(u: AuthUser, branchId?: string) {
+    if (!u.permissions.has('inventory.write_off') || !u.permissions.has('inventory.approve_removal'))
+      throw new ForbiddenException({ message: 'Missing permission', missing: ['inventory.write_off', 'inventory.approve_removal'] });
+    const branch = scopedBranch(u, branchId);
+    return this.db.tx(u, async (c) => {
+      const list = await rows(
+        c,
+        `SELECT pb.id, pb.branch_id, pb.quantity_on_hand, COALESCE(NULLIF(v.cost_price, 0), pb.purchase_price, 0)::bigint AS unit_cost
+           FROM product_batches pb JOIN product_variants v ON v.id = pb.variant_id
+          WHERE pb.company_id = $2 AND pb.status = 'expired' AND pb.quantity_on_hand > 0
+            AND pb.expires_on <= (now() AT TIME ZONE 'Asia/Baku')::date AND ($1::uuid IS NULL OR pb.branch_id = $1)
+          ORDER BY pb.expires_on`,
+        [branch, u.companyId],
+      );
+      let batches = 0;
+      let units = 0;
+      let value = 0;
+      for (const b of list) {
+        await this.applyMovement(c, {
+          companyId: u.companyId!, batchId: b.id, type: 'write_off', delta: -b.quantity_on_hand, actor: u.id,
+          reasonCode: 'expired', note: 'Bulk write-off of expired stock',
+        });
+        batches++;
+        units += b.quantity_on_hand;
+        value += b.quantity_on_hand * Number(b.unit_cost);
+      }
+      await this.audit.record(c, {
+        companyId: u.companyId, branchId: branch, actorUserId: u.id, action: 'stock.expired_bulk_write_off',
+        entityType: 'product_batch', metadata: { batches, units, value },
+      });
+      return { batches, units, value };
+    });
+  }
+
+  /** Every batch whose expiry date has passed (any status), for the "Expired" page. */
+  expiredList(u: AuthUser, q: { branchId?: string }) {
+    const branch = scopedBranch(u, q.branchId);
+    return this.db.tx(u, (c) =>
+      rows(
+        c,
+        `SELECT pb.id, pb.lot_number, pb.expires_on, pb.quantity_on_hand, pb.status, pb.branch_id, br.name AS branch_name, br.code AS branch_code,
+                v.full_name, v.sku, g.name AS group_name,
+                ((now() AT TIME ZONE 'Asia/Baku')::date - pb.expires_on) AS days_over,
+                (pb.quantity_on_hand * COALESCE(NULLIF(v.cost_price, 0), pb.purchase_price, 0))::bigint AS value
+           FROM product_batches pb JOIN branches br ON br.id = pb.branch_id
+           JOIN product_variants v ON v.id = pb.variant_id JOIN products p ON p.id = v.product_id JOIN product_groups g ON g.id = p.group_id
+          WHERE pb.expires_on <= (now() AT TIME ZONE 'Asia/Baku')::date AND ($1::uuid IS NULL OR pb.branch_id = $1)
+          ORDER BY pb.expires_on DESC, v.full_name
+          LIMIT 3000`,
+        [branch],
+      ),
+    );
+  }
+
+  /**
+   * Deletes expired batches from the database for good: the batch, its stock ledger rows, proposals, campaign items and
+   * transfer requests. Sales history is kept (its batch link is cleared). One audit record keeps a summary of what was deleted.
+   */
+  purgeExpired(u: AuthUser, b: { ids?: string[]; branchId?: string | null }) {
+    if (!u.permissions.has('inventory.write_off') || !u.permissions.has('inventory.approve_removal'))
+      throw new ForbiddenException({ message: 'Missing permission', missing: ['inventory.write_off', 'inventory.approve_removal'] });
+    const branch = scopedBranch(u, b.branchId);
+    return this.db.tx(u, async (c) => {
+      const list = await rows(
+        c,
+        `SELECT pb.id, pb.branch_id, pb.lot_number, pb.expires_on, pb.quantity_on_hand, v.full_name
+           FROM product_batches pb JOIN product_variants v ON v.id = pb.variant_id
+          WHERE pb.company_id = $2 AND pb.expires_on <= (now() AT TIME ZONE 'Asia/Baku')::date
+            AND ($1::uuid IS NULL OR pb.branch_id = $1) AND ($3::uuid[] IS NULL OR pb.id = ANY($3))
+          FOR UPDATE OF pb`,
+        [branch, u.companyId, b.ids ?? null],
+      );
+      if (!list.length) return { batches: 0, units: 0 };
+      const ids = list.map((x) => x.id);
+      await c.query(`SELECT set_config('app.purging_batches', 'on', true)`);
+      await c.query(`UPDATE approval_requests SET status = 'cancelled' WHERE kind = 'stock_removal' AND status = 'pending' AND subject_id = ANY($1::text[])`, [ids]);
+      await c.query(`UPDATE sales_history SET batch_id = NULL WHERE batch_id = ANY($1)`, [ids]);
+      await c.query(`DELETE FROM campaign_items WHERE batch_id = ANY($1)`, [ids]);
+      await c.query(`DELETE FROM discount_proposals WHERE batch_id = ANY($1)`, [ids]);
+      await c.query(`UPDATE stock_transfer_requests SET received_batch_id = NULL WHERE received_batch_id = ANY($1) AND NOT (batch_id = ANY($1))`, [ids]);
+      await c.query(`DELETE FROM stock_transfer_requests WHERE batch_id = ANY($1)`, [ids]);
+      await c.query(`DELETE FROM stock_movements WHERE batch_id = ANY($1)`, [ids]);
+      await c.query(`DELETE FROM product_batches WHERE id = ANY($1)`, [ids]);
+      const units = list.reduce((s, x) => s + Number(x.quantity_on_hand), 0);
+      await this.audit.record(c, {
+        companyId: u.companyId, branchId: branch, actorUserId: u.id, action: 'stock.expired_purge', entityType: 'product_batch',
+        metadata: {
+          batches: list.length, units,
+          items: list.slice(0, 200).map((x) => ({ product: x.full_name, lot: x.lot_number, expiresOn: x.expires_on, qty: x.quantity_on_hand, branchId: x.branch_id })),
+        },
+      });
+      return { batches: list.length, units };
+    });
+  }
+
   /** Marks batches past their expiry date as expired, ends their campaign items and proposals. Runs for all companies. */
   async expireDue(): Promise<number> {
     return this.db.platform(async (c) => {

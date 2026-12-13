@@ -16,6 +16,12 @@ export class InventoryController {
     return this.svc.batches(u, q);
   }
 
+  @Get('expired')
+  @RequirePermissions('batch.view')
+  expired(@CurrentUser() u: AuthUser, @Query() q: Record<string, string>) {
+    return this.svc.expiredList(u, q);
+  }
+
   @Get('movements')
   @RequirePermissions('inventory.view')
   movements(@CurrentUser() u: AuthUser, @Query() q: Record<string, string>) {
@@ -50,6 +56,20 @@ export class InventoryController {
       body,
     );
     return this.svc.move(u, b);
+  }
+
+  @Post('expired/write-off')
+  @RequirePermissions('inventory.write_off')
+  writeOffExpired(@CurrentUser() u: AuthUser, @Body() body: unknown) {
+    const b = parse(z.object({ branchId: z.string().uuid().nullish() }), body ?? {});
+    return this.svc.writeOffExpired(u, b.branchId ?? undefined);
+  }
+
+  @Post('expired/purge')
+  @RequirePermissions('inventory.write_off')
+  purgeExpired(@CurrentUser() u: AuthUser, @Body() body: unknown) {
+    const b = parse(z.object({ ids: z.array(z.string().uuid()).min(1).max(3000).nullish(), branchId: z.string().uuid().nullish() }), body ?? {});
+    return this.svc.purgeExpired(u, { ids: b.ids ?? undefined, branchId: b.branchId });
   }
 
   @Post('movements/:id/reverse')

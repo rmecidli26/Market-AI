@@ -133,7 +133,7 @@ function PasswordCard() {
             showLabel={t('auth.show')}
             hideLabel={t('auth.hide')}
             autoComplete="new-password"
-            minLength={10}
+            minLength={8}
             value={f.next}
             onChange={(e) => setF({ ...f, next: e.target.value })}
             required

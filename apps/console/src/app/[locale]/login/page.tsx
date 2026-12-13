@@ -1,4 +1,5 @@
 'use client';
+import { LoginArt } from '@/components/login-art';
 import { use, useEffect, useState } from 'react';
 import { PasswordInput } from '@/components/password-input';
 import { Icon, Logo } from '@/components/icons';
@@ -138,24 +139,8 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
         <div className="muted" style={{ fontSize: 18 }}>
           {t('app.tagline')}
         </div>
-        {(
-          [
-            ['brain', 'a.title', 'a.engineNote'],
-            ['clock', 'e.title', 'e.hint'],
-            ['swap', 't.title', 't.flow'],
-            ['shield', 'sec.title', 'sec.protected'],
-          ] as const
-        ).map(([icon, title, text]) => (
-          <div className="feature" key={title}>
-            <div className="ico">
-              <Icon name={icon} />
-            </div>
-            <div>
-              <b>{t(title)}</b>
-              <div className="muted small">{t(text)}</div>
-            </div>
-          </div>
-        ))}
+        <LoginArt alt={t('app.tagline')} />
+        <div className="login-slogan">{t('app.slogan')}</div>
       </div>
       <div className="auth-panel">
         <div className="card stack" style={{ maxWidth: 420 }}>
@@ -301,7 +286,7 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
                   autoComplete="new-password"
                   value={next}
                   onChange={(e) => setNext(e.target.value)}
-                  minLength={10}
+                  minLength={8}
                   required
                 />
               </label>

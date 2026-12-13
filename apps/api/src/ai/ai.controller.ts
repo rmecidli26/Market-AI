@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Module, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Module, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser, RequirePermissions, type AuthUser } from '../common/auth-user';
 import { parse, todayBaku } from '../common/http';
@@ -24,6 +24,39 @@ export class AiController {
   @RequirePermissions('discount.view')
   holiday() {
     return { holiday: holidayOn(todayBaku()) };
+  }
+
+  /** Forecast journal for a future day: stock close to expiry on that day with the discount advised then. */
+  @Get('preview')
+  @RequirePermissions('discount.view')
+  preview(@CurrentUser() u: AuthUser, @Query() q: { date?: string; branchId?: string }) {
+    return this.ai.preview(u, q);
+  }
+
+  @Get('events')
+  @RequirePermissions('discount.view')
+  events(@CurrentUser() u: AuthUser) {
+    return this.ai.events(u);
+  }
+
+  @Post('events')
+  @RequirePermissions('discount.approve')
+  addEvent(@CurrentUser() u: AuthUser, @Body() body: unknown) {
+    const b = parse(
+      z.object({
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD'),
+        name: z.string().trim().min(1).max(80),
+        theme: z.enum(['classic', 'newyear', 'novruz', 'women', 'eid', 'nature', 'valentine', 'celebration']).nullish(),
+      }),
+      body,
+    );
+    return this.ai.addEvent(u, b);
+  }
+
+  @Delete('events/:id')
+  @RequirePermissions('discount.approve')
+  removeEvent(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.ai.removeEvent(u, id);
   }
 
   @Get('simulate/:batchId')

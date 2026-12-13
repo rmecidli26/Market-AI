@@ -116,8 +116,10 @@ export class AiService {
     companyId: string,
     batchId: string,
     cfgIn?: { version: number; config: FuzzyConfig },
+    /** Forecast mode: judge the batch as it will be on this future day (YYYY-MM-DD), nothing is stored. */
+    asOf?: string,
   ): Promise<Analysis | null> {
-    const b = await one(
+    const b0 = await one(
       c,
       `SELECT pb.id, pb.branch_id, pb.variant_id, pb.lot_number, pb.expires_on::text, pb.quantity_on_hand, pb.purchase_price, pb.status,
               v.full_name, ${imageExpr('v')} AS image_url, v.selling_price, v.cost_price, COALESCE(bi.local_price, v.selling_price) AS price,
@@ -130,31 +132,46 @@ export class AiService {
       [batchId, companyId],
     );
     if (
-      !b ||
-      b.days_left <= 0 ||
-      b.quantity_on_hand <= 0 ||
-      !['active', 'discounted'].includes(b.status)
+      !b0 ||
+      b0.days_left <= 0 ||
+      b0.quantity_on_hand <= 0 ||
+      !['active', 'discounted'].includes(b0.status)
     )
       return null;
     const { version, config } = cfgIn ?? (await this.activeConfig(c, companyId));
     const today = todayBaku();
+    const shift = asOf ? Math.max(0, Math.round((Date.parse(asOf) - Date.parse(today)) / 86_400_000)) : 0;
+    if (b0.days_left - shift <= 0) return null; // expires before that day
     const sales: DailySale[] = (
       await rows(
         c,
         `SELECT sold_on::text AS day, sum(quantity)::int AS quantity, (sum(revenue) / NULLIF(sum(quantity), 0))::bigint AS unit_price
                        FROM sales_history WHERE branch_id = $1 AND variant_id = $2 AND sold_on >= (now() AT TIME ZONE 'Asia/Baku')::date - 90 AND sold_on < (now() AT TIME ZONE 'Asia/Baku')::date
                       GROUP BY sold_on ORDER BY sold_on`,
-        [b.branch_id, b.variant_id],
+        [b0.branch_id, b0.variant_id],
       )
     ).map((r) => ({ day: r.day, quantity: r.quantity, unitPrice: Number(r.unit_price ?? 0) }));
-    const fc = forecast(sales, today, b.days_left);
     // FEFO: earlier-expiring stock of the same product sells first and eats into the forecast.
     const ahead = await one(
       c,
       `SELECT COALESCE(sum(quantity_on_hand), 0)::int AS q FROM sellable_batches WHERE branch_id = $1 AND variant_id = $2 AND expires_on < $3`,
-      [b.branch_id, b.variant_id, b.expires_on],
+      [b0.branch_id, b0.variant_id, b0.expires_on],
     );
-    const demandForBatch = Math.max(0, fc.unitsBeforeExpiry - ahead.q);
+    let fc = forecast(sales, today, b0.days_left);
+    let aheadQ = ahead.q;
+    let b = b0;
+    if (shift > 0) {
+      // Until that day the shelf sells down (earlier batches first); what is left then is what must still sell.
+      const daysLeft = b0.days_left - shift;
+      const sold = forecast(sales, today, shift).unitsBeforeExpiry;
+      const all = forecast(sales, today, shift + daysLeft);
+      const left = Math.round(b0.quantity_on_hand - Math.max(0, sold - ahead.q));
+      if (left <= 0) return null; // sold out before that day
+      aheadQ = Math.max(0, Math.round(ahead.q - sold));
+      fc = { ...all, unitsBeforeExpiry: Math.max(0, all.unitsBeforeExpiry - sold) };
+      b = { ...b0, days_left: daysLeft, quantity_on_hand: left };
+    }
+    const demandForBatch = Math.max(0, fc.unitsBeforeExpiry - aheadQ);
     const pressure = b.quantity_on_hand / Math.max(0.5, demandForBatch);
     const peers = await one(
       c,
@@ -163,7 +180,7 @@ export class AiService {
       [b.variant_id],
     );
     const demand = peers?.med > 0 ? fc.perDay / peers.med : 1;
-    const hol = holidayOn(today);
+    const hol = holidayOn(asOf ?? today);
     const price = Number(b.price);
     const cost = Number(b.cost_price || b.purchase_price);
     const margin = price > 0 ? (price - cost) / price : 0;
@@ -265,7 +282,7 @@ export class AiService {
       explanation: {
         engine: config.version ?? `v${version}`,
         inputs,
-        forecast: { ...fc, demandForBatch: r3(demandForBatch), stockAhead: ahead.q },
+        forecast: { ...fc, demandForBatch: r3(demandForBatch), stockAhead: aheadQ },
         holiday: hol,
         memberships: fz.memberships,
         firedRules: fz.fired,
@@ -456,6 +473,85 @@ export class AiService {
         [q.status || null, branch],
       ),
     );
+  }
+
+  /**
+   * Journal for a chosen day (for example Valentine's Day): the stock that will still be sellable that day but close to
+   * expiry, with the discount the AI would advise then. A forecast only: nothing is stored or approved.
+   */
+  preview(u: AuthUser, q: { date?: string; branchId?: string }) {
+    const date = String(q.date ?? '');
+    const today = todayBaku();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)))
+      throw new BadRequestException('date must be YYYY-MM-DD');
+    const ahead = Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
+    if (ahead < 0 || ahead > 400) throw new BadRequestException('date must be between today and 400 days ahead');
+    const branch = scopedBranch(u, q.branchId);
+    return this.db.tx(u, async (c) => {
+      const cfg = await this.activeConfig(c, u.companyId!);
+      const batches = await rows(
+        c,
+        `SELECT sb.id, g.name AS group_name FROM sellable_batches sb
+           JOIN product_variants v ON v.id = sb.variant_id JOIN products p ON p.id = v.product_id JOIN product_groups g ON g.id = p.group_id
+          WHERE sb.company_id = $1 AND ($2::uuid IS NULL OR sb.branch_id = $2)
+            AND sb.expires_on > $3::date AND sb.expires_on <= $3::date + $4::int
+          ORDER BY sb.expires_on LIMIT 800`,
+        [u.companyId, branch, date, ANALYSE_WITHIN_DAYS],
+      );
+      const items: any[] = [];
+      let failed = 0;
+      for (const b of batches) {
+        await c.query('SAVEPOINT ai_preview');
+        try {
+          const a = await this.analyse(c, u.companyId!, b.id, cfg, date);
+          if (a && a.discountPct > 0)
+            items.push({
+              id: a.batchId, variant_id: a.variantId, full_name: a.product, group_name: b.group_name, image_url: a.imageUrl,
+              current_price: a.price, proposed_price: a.proposedPrice, discount_pct: a.discountPct, days_left: a.daysLeft, status: 'forecast',
+            });
+          await c.query('RELEASE SAVEPOINT ai_preview');
+        } catch (e: any) {
+          await c.query('ROLLBACK TO SAVEPOINT ai_preview');
+          failed++;
+          this.log.error(`Forecast failed for batch ${b.id}: ${e?.message ?? e}`);
+        }
+      }
+      return { date, analysed: batches.length, failed, items };
+    });
+  }
+
+  events(u: AuthUser) {
+    return this.db.tx(u, (c) =>
+      rows(c, `SELECT id, event_date::text AS date, name, theme FROM journal_events ORDER BY event_date, created_at`),
+    );
+  }
+
+  addEvent(u: AuthUser, b: { date: string; name: string; theme?: string | null }) {
+    return this.db.tx(u, async (c) => {
+      const r = await one(
+        c,
+        `INSERT INTO journal_events (company_id, event_date, name, theme, created_by) VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, event_date::text AS date, name, theme`,
+        [u.companyId, b.date, b.name, b.theme ?? null, u.id],
+      );
+      await this.audit.record(c, {
+        companyId: u.companyId, actorUserId: u.id, action: 'journal.event_added', entityType: 'journal_event', entityId: r.id,
+        after: { date: b.date, name: b.name },
+      });
+      return r;
+    });
+  }
+
+  removeEvent(u: AuthUser, id: string) {
+    return this.db.tx(u, async (c) => {
+      const r = await one(c, `DELETE FROM journal_events WHERE id = $1 RETURNING id, name`, [id]);
+      if (!r) throw new NotFoundException();
+      await this.audit.record(c, {
+        companyId: u.companyId, actorUserId: u.id, action: 'journal.event_removed', entityType: 'journal_event', entityId: id,
+        before: { name: r.name },
+      });
+      return { ok: true };
+    });
   }
 
   /** Approving puts the discounted price live for this batch only, until it expires. */

@@ -59,7 +59,7 @@ export async function hashPassword(pw: string): Promise<string> {
 }
 
 export function validatePassword(pw: string): string | null {
-  if (pw.length < 10) return 'Password must be at least 10 characters';
+  if (pw.length < 8) return 'Password must be at least 8 characters';
   if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) return 'Password must contain letters and digits';
   return null;
 }

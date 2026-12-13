@@ -4,7 +4,8 @@ import { BatchTable } from '@/components/batch-table';
 import { Icon } from '@/components/icons';
 import { useData, useSession } from '@/components/session';
 import { ReceiveForm } from '@/components/stock-forms';
-import { BranchSelect, Can, Card, Empty, ErrorBox, Loading, PageHead } from '@/components/ui';
+import { BranchSelect, Can, Card, Empty, ErrorBox, Loading, PageHead, toast } from '@/components/ui';
+import { api, errorText } from '@/lib/api';
 import { formatDateTime, type TKey } from '@/lib/i18n';
 
 export default function Inventory() {
@@ -15,6 +16,7 @@ export default function Inventory() {
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [receive, setReceive] = useState(false);
+  const [busy, setBusy] = useState(false);
   const branches = useData<any[]>('/branches');
   const params = new URLSearchParams({
     ...(branch && { branchId: branch }),
@@ -33,9 +35,30 @@ export default function Inventory() {
       : null,
     [branch, tab],
   );
+  const expiredLeft = status === 'expired' ? (batches.data ?? []).filter((b) => b.quantity_on_hand > 0) : [];
+  const blockAll = async () => {
+    const n = expiredLeft.length;
+    const u = expiredLeft.reduce((sum, b) => sum + Number(b.quantity_on_hand), 0);
+    if (!n || !window.confirm(t('i.blockAllConfirm', { n, u }))) return;
+    setBusy(true);
+    try {
+      const r = await api('/inventory/expired/write-off', { body: branch ? { branchId: branch } : {} });
+      toast(t('i.blockAllDone', { n: r.batches, u: r.units }));
+      batches.reload();
+    } catch (e) {
+      toast(errorText(e), true);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <>
       <PageHead title={t('i.title')} sub="FEFO">
+        {status === 'expired' && expiredLeft.length > 0 && can('inventory.write_off') && can('inventory.approve_removal') && (
+          <button className="btn danger" onClick={blockAll} disabled={busy}>
+            {busy ? <span className="spin" /> : <Icon name="x" size={16} />} {t('i.blockAll')} ({expiredLeft.length})
+          </button>
+        )}
         <Can perm="batch.edit">
           <button className="btn primary" onClick={() => setReceive(true)}>
             <Icon name="plus" size={16} /> {t('i.receive')}
