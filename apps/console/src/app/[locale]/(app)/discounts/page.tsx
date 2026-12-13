@@ -34,7 +34,7 @@ export default function Discounts() {
     setRunning(true);
     try {
       const r = await api('/ai/run', { body: branch ? { branchId: branch } : {} });
-      toast(t('a.ran', { a: r.analysed, p: r.proposed, m: r.monitored }));
+      toast(t('a.ran', { a: r.analysed, p: r.proposed, m: r.monitored }) + (r.failed ? ` · ${r.failed} ⚠ ${r.firstError ?? ''}` : ''), !!r.failed);
       reload();
     } catch (e) {
       toast(errorText(e), true);

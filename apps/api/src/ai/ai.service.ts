@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
@@ -49,6 +50,7 @@ export interface Analysis {
 
 @Injectable()
 export class AiService {
+  private readonly log = new Logger(AiService.name);
   constructor(
     private readonly db: Db,
     private readonly audit: AuditService,
@@ -361,42 +363,64 @@ export class AiService {
       );
       let proposed = 0;
       let monitored = 0;
+      let failed = 0;
+      let firstError: string | null = null;
       for (const { id } of batches) {
-        const a = await this.analyse(c, u.companyId!, id, cfg);
-        if (!a) continue;
-        if (a.discountPct > 0) {
-          await this.store(c, u.companyId!, a);
-          proposed++;
-        } else {
-          // Conditions changed: an older open proposal for this batch no longer holds.
-          await c.query(
-            `UPDATE discount_proposals SET status = 'superseded' WHERE batch_id = $1 AND status = 'proposed'`,
-            [id],
-          );
-          monitored++;
+        // One bad batch must not undo the whole run: each one gets its own savepoint.
+        await c.query('SAVEPOINT ai_batch');
+        try {
+          const a = await this.analyse(c, u.companyId!, id, cfg);
+          if (a) {
+            if (a.discountPct > 0) {
+              await this.store(c, u.companyId!, a);
+              proposed++;
+            } else {
+              // Conditions changed: an older open proposal for this batch no longer holds.
+              await c.query(
+                `UPDATE discount_proposals SET status = 'superseded' WHERE batch_id = $1 AND status = 'proposed'`,
+                [id],
+              );
+              monitored++;
+            }
+          }
+          await c.query('RELEASE SAVEPOINT ai_batch');
+        } catch (e: any) {
+          await c.query('ROLLBACK TO SAVEPOINT ai_batch');
+          failed++;
+          firstError ??= String(e?.message ?? e).slice(0, 200);
+          this.log.error(`AI analysis failed for batch ${id}: ${e?.message ?? e}`);
         }
       }
-      if (proposed > 0)
-        await this.notify.toPermission(
-          c,
-          u.companyId!,
-          'discount.approve',
-          {
-            kind: 'ai_proposals',
-            title: `AI: ${proposed} yeni endirim təklifi / new discount proposals`,
-            link: '/discounts',
-          },
-          branch,
-        );
+      if (proposed > 0) {
+        // A notification problem must not lose the proposals that were just stored.
+        await c.query('SAVEPOINT ai_notify');
+        try {
+          await this.notify.toPermission(
+            c,
+            u.companyId!,
+            'discount.approve',
+            {
+              kind: 'ai_proposals',
+              title: `AI: ${proposed} yeni endirim təklifi / new discount proposals`,
+              link: '/discounts',
+            },
+            branch,
+          );
+          await c.query('RELEASE SAVEPOINT ai_notify');
+        } catch (e: any) {
+          await c.query('ROLLBACK TO SAVEPOINT ai_notify');
+          this.log.error(`AI notification failed: ${e?.message ?? e}`);
+        }
+      }
       await this.audit.record(c, {
         companyId: u.companyId,
         branchId: branch,
         actorUserId: u.id,
         action: 'ai.run',
         entityType: 'discount_proposal',
-        metadata: { analysed: batches.length, proposed, monitored },
+        metadata: { analysed: batches.length, proposed, monitored, failed },
       });
-      return { analysed: batches.length, proposed, monitored };
+      return { analysed: batches.length, proposed, monitored, failed, firstError };
     });
   }
 
