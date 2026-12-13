@@ -38,6 +38,7 @@ export function Explain({
     velocity: 'a.velocity',
     demand: 'a.demand',
     margin: 'a.marginIn',
+    holiday: 'a.holiday',
   };
   return (
     <Modal title={`${p.full_name} · ${p.lot_number}`} onClose={onClose} wide>

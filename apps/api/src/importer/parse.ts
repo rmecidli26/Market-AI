@@ -9,10 +9,10 @@ export type Row = Record<string, string | number | null>;
 
 export const TEMPLATES: Record<ImportKind, { columns: string[]; required: string[]; example: Row; help: Record<string, string> }> = {
   products: {
-    columns: ['group_code', 'group_name', 'brand', 'category', 'product_name', 'full_name', 'variant', 'sku', 'barcode', 'size_value', 'size_unit', 'purchase_price', 'cost_price', 'selling_price', 'shelf_life_days'],
+    columns: ['group_code', 'group_name', 'brand', 'category', 'product_name', 'full_name', 'variant', 'sku', 'barcode', 'size_value', 'size_unit', 'purchase_price', 'cost_price', 'selling_price', 'shelf_life_days', 'image_url'],
     required: ['group_code', 'product_name', 'sku', 'selling_price'],
-    example: { group_code: 'SIRAB', group_name: 'Sirab su', brand: 'Sirab', category: 'İçkilər', product_name: 'Sirab su', full_name: 'Sirab qazsız su 1.5 L', variant: 'Qazsız', sku: 'SR-STILL-15', barcode: '2000000050003', size_value: 1.5, size_unit: 'l', purchase_price: '0.40', cost_price: '0.45', selling_price: '0.80', shelf_life_days: 365 },
-    help: { barcode: 'EAN-13/EAN-8 (check digit verified); several separated by |', size_unit: 'ml, l, g, kg, pcs', purchase_price: 'AZN, e.g. 1.25 or 1,25' },
+    example: { group_code: 'SIRAB', group_name: 'Sirab su', brand: 'Sirab', category: 'İçkilər', product_name: 'Sirab su', full_name: 'Sirab qazsız su 1.5 L', variant: 'Qazsız', sku: 'SR-STILL-15', barcode: '2000000050003', size_value: 1.5, size_unit: 'l', purchase_price: '0.40', cost_price: '0.45', selling_price: '0.80', shelf_life_days: 365, image_url: '' },
+    help: { barcode: 'EAN-13/EAN-8 (check digit verified); several separated by |', size_unit: 'ml, l, g, kg, pcs', purchase_price: 'AZN, e.g. 1.25 or 1,25', image_url: 'Optional: https link to a product photo (shown in the console and in the discount journal). Empty keeps the current photo' },
   },
   batches: {
     columns: ['branch_code', 'sku', 'barcode', 'lot_number', 'serial_number', 'manufactured_on', 'expires_on', 'quantity', 'purchase_price'],

@@ -18,7 +18,7 @@ import { api, errorText } from '@/lib/api';
 import { azn } from '@/lib/i18n';
 
 export default function Branches() {
-  const { t } = useSession();
+  const { t, href, can } = useSession();
   const { data, error, loading, reload } = useData<any[]>('/branches');
   const [edit, setEdit] = useState<any>(null);
   return (
@@ -30,6 +30,7 @@ export default function Branches() {
           </button>
         </Can>
       </PageHead>
+      <div className="chart-note" style={{ margin: '-4px 0 12px' }}>{t('b.publicHint')}</div>
       {error && <ErrorBox error={error} onRetry={reload} />}
       {loading && !data && <Loading />}
       <div className="grid g3">
@@ -67,8 +68,18 @@ export default function Branches() {
                 <b className={b.near_expiry > 0 ? 'down' : ''}>{b.near_expiry}</b>
               </div>
             </div>
+            <div className="row" style={{ marginTop: 12, gap: 8 }}>
+              {can('report.view') && (
+                <a className="btn sm primary" href={href(`/analytics?branch=${b.id}`)}>
+                  <Icon name="chart" size={14} /> {t('b.analyse')}
+                </a>
+              )}
+              <a className="btn sm" href={href(`/dashboard?branch=${b.id}`)}>
+                <Icon name="cube" size={14} /> {t('b.dash')}
+              </a>
+            </div>
             <div className="row small" style={{ marginTop: 10 }}>
-              {b.is_public && <Badge kind="info">{t('b.public')}</Badge>}
+              {b.is_public ? <Badge kind="info">{t('b.public')}</Badge> : <Badge kind="muted">{t('b.hidden')}</Badge>}
               {b.latitude && (
                 <span className="faint mono">
                   {Number(b.latitude).toFixed(4)}, {Number(b.longitude).toFixed(4)}

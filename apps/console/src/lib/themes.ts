@@ -203,6 +203,28 @@ export type ThemeSlug = string;
 export const findTheme = (slug: string | null | undefined): Theme =>
   THEMES.find((x) => x.slug === slug) ?? THEMES[0]!;
 
+function hexToHsl(hex: string): [number, number, number] {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return [0, 0, 50];
+  const n = parseInt(m[1]!, 16);
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+  let h = 0, s = 0;
+  if (d) {
+    s = d / (1 - Math.abs(2 * l - 1));
+    h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return [h, s * 100, l * 100];
+}
+
+/** The color of `hex` turned around the color wheel, so chart series of one theme stay related but clearly apart. */
+function turn(hex: string, dh: number, dl = 0): string {
+  const [h, s, l] = hexToHsl(hex);
+  return `hsl(${Math.round((h + dh + 360) % 360)} ${Math.round(Math.min(90, Math.max(35, s)))}% ${Math.round(Math.min(72, Math.max(38, l + dl)))}%)`;
+}
+
 /** All CSS variables of a theme. */
 export function themeVars(slug: string): Record<string, string> {
   const t = findTheme(slug);
@@ -214,10 +236,12 @@ export function themeVars(slug: string): Record<string, string> {
     '--bg2': t.bg2,
     '--primary': t.primary,
     '--gold': t.gold,
+    // Light themes keep their hand-picked palette. Dark themes get series colors that are turned around the
+    // color wheel from the theme color (before, the second line was only a paler tint of the first one).
     '--c1': t.chart[0],
-    '--c2': t.chart[1],
-    '--c3': t.chart[2],
-    '--c4': t.chart[3],
+    '--c2': light ? t.chart[1] : turn(t.chart[0], 150),
+    '--c3': light ? t.chart[2] : turn(t.chart[0], 60, 4),
+    '--c4': light ? t.chart[3] : turn(t.chart[0], 230, 2),
     // kept for older class names
     '--accent': t.primary,
     '--accent2': light ? `color-mix(in srgb, ${t.gold} 55%, #4a3210)` : t.gold,

@@ -150,6 +150,7 @@ export function Shell({ children }: { children: ReactNode }) {
         { path: '/discounts', label: 'nav.discounts', perm: ['discount.view'] },
         { path: '/simulator', label: 'nav.simulator', perm: ['discount.view'] },
         { path: '/campaigns', label: 'nav.campaigns', perm: ['campaign.view'] },
+        { path: '/journal', label: 'nav.journal', perm: ['discount.view'] },
       ],
     },
     {
@@ -339,6 +340,7 @@ function Topbar() {
     ['nav.discounts', '/discounts'],
     ['nav.simulator', '/simulator'],
     ['nav.campaigns', '/campaigns'],
+    ['nav.journal', '/journal'],
     ['nav.transfers', '/transfers'],
     ['nav.approvals', '/approvals'],
     ['nav.security', '/security'],

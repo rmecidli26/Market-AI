@@ -76,7 +76,9 @@ export class ImportService {
             costPrice: r.cost_price !== null && r.cost_price !== undefined ? toQapik(r.cost_price) : r.purchase_price ? toQapik(r.purchase_price) : 0,
             sellingPrice: toQapik(r.selling_price as any),
             shelfLifeDays: r.shelf_life_days ? Number(r.shelf_life_days) : null,
+            imageUrl: r.image_url ? String(r.image_url).trim() : null,
           };
+          if (data.imageUrl && !/^https?:\/\/\S{3,500}$/.test(data.imageUrl)) throw new Error('image_url must be a web address starting with http:// or https://');
           if (!/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(data.groupCode)) throw new Error('group_code: letters, digits, - and _ only');
           for (const code of barcodes) {
             const owner = await one(c, `SELECT v.sku FROM product_barcodes b JOIN product_variants v ON v.id = b.variant_id WHERE b.barcode = $1`, [code]);

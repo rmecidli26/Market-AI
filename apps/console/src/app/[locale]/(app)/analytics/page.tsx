@@ -44,8 +44,12 @@ export default function Analytics() {
   // ?q=cola opens the page already filtered (links from products and the top search).
   const [input, setInput] = useState('');
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get('q');
+    const sp = new URLSearchParams(window.location.search);
+    const q = sp.get('q');
     if (q) setInput(q);
+    // ?branch=<id> opens the page for that branch (the Branches page links here).
+    const br = sp.get('branch');
+    if (br) setBranch(br);
   }, []);
   const [term, setTerm] = useState('');
   const [branch, setBranch] = useState('');
@@ -184,6 +188,7 @@ export default function Analytics() {
                 );
               }}
             />
+            <div className="chart-note">{t('an2.noteDaily')}</div>
           </Card>
 
           {priceSeries.length > 0 && (

@@ -79,3 +79,21 @@ pnpm db:scenario:transfer
 ```
 
 Əmr uyğun məhsulu özü seçir (`--sku=KOD` ilə öz məhsulunuzu da verə bilərsiniz), göndərən filiala vaxtına 10 gün qalmış böyük partiya əlavə edir, qəbul edən filialın stokunu isə təxminən 1 günlük satışa endirir və nəticəni ekrana yazır. Sonra: **Endirimlər → AI endirimlər → AI analizini işə sal** → həmin məhsulun təklifində "Transfer option" sətri görünməlidir → transferi yaradın, təsdiqləyin, göndərin və qəbul edin.
+
+## Qrafik son günlərdə sıfıra düşürsə
+
+Demo məlumat yüklənəndən bir neçə gün sonra qrafikin sağ ucu sıfıra enir: yüklənmə günündən sonrakı günlər üçün satış yoxdur. Bu xəta deyil, yazılmamış günlərin düzgün göstərilməsidir. Demo satışları dünənə qədər uzatmaq üçün:
+
+```powershell
+$env:DATABASE_URL="…"; pnpm db:demo:topup
+```
+
+Hər filial və məhsul öz son 28 gününün orta gündəlik satışı ilə (±25%) davam edir. Əmr istənilən vaxt təkrar işlədilə bilər, yalnız çatışmayan günləri doldurur.
+
+## Məhsul şəkilləri
+
+Məhsul importunda (`products`) `image_url` sütunu var: məhsulun şəklinə https ünvanı yazın (məsələn öz saytınızdan, təchizatçıdan və ya öz yüklədiyiniz şəkil). Şəkil məhsul siyahılarında, AI təkliflərində və endirim jurnalında göstərilir. Boş buraxsanız mövcud şəkil dəyişmir, şəkil yoxdursa məhsul növünə uyğun sxematik rəsm çıxır. Şəkli məhsul səhifəsindən də yükləyə bilərsiniz.
+
+## Test CSV-ləri (`docs/test-csv`)
+
+`test1-*` 10 məhsul (6-sının vaxtı yaxındır), `test2-*` əlavə 6 yaxın vaxtlı məhsul. Hamısı `TST` filialı üçündür: Filiallar səhifəsində `TST` kodu ilə «Test filialı» yaradın. İdxal sırası: məhsullar → partiyalar → satışlar, sonra `AI analizini işə sal`.

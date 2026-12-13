@@ -11,6 +11,7 @@
     "db:migrate": "tsx src/database/migrate.cli.ts",
     "db:seed:demo": "tsx src/database/seed-demo.cli.ts",
     "db:scenario:transfer": "tsx src/database/transfer-scenario.cli.ts",
+    "db:demo:topup": "tsx src/database/demo-topup.cli.ts",
     "start:prod": "node dist/database/migrate.cli.js && node dist/main.js"
   },
   "dependencies": {

@@ -1765,3 +1765,69 @@ tfoot td {
 
 .linklike{background:none;border:0;padding:0;margin:-6px 0 0;align-self:flex-start;color:var(--accent);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .linklike:hover:not(:disabled){text-decoration:underline}
+
+.chart-note{margin-top:10px;font-size:12.5px;line-height:1.5;color:var(--muted)}
+
+/* ---------- Discount journal (flyer, flip book, print) ---------- */
+.jpage{container-type:size;position:relative;width:100%;height:100%;overflow:hidden;color:#1b2433;background:color-mix(in srgb,var(--primary) 5%,#fffdf9);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.jblank{background:color-mix(in srgb,var(--primary) 8%,#fffdf9)}
+.jhead{position:relative;overflow:hidden;height:19cqw;padding:0 5cqw;display:flex;align-items:center;justify-content:space-between;color:#fff;background:linear-gradient(120deg,var(--sb1),var(--primary) 58%,var(--c1))}
+.jhead::before{content:"";position:absolute;right:-7cqw;top:-12cqw;width:34cqw;height:34cqw;border-radius:50%;background:rgba(255,255,255,.10)}
+.jhead::after{content:"";position:absolute;right:16cqw;bottom:-14cqw;width:20cqw;height:20cqw;border-radius:50%;background:rgba(255,255,255,.08)}
+.jhead>*{position:relative;z-index:1}
+.jbrand{display:flex;align-items:center;gap:1.6cqw;font-weight:800;font-size:2.8cqw;letter-spacing:.02em;opacity:.95}
+.jbrand.big{font-size:4.6cqw}
+.jlogo{display:inline-grid;place-items:center;width:5.4cqw;height:5.4cqw;border-radius:1.6cqw;background:#fff;color:var(--primary);font-weight:900;font-size:3.4cqw}
+.jbrand.big .jlogo{width:8cqw;height:8cqw;font-size:5cqw;border-radius:2.4cqw}
+.jtitle{margin-top:1.2cqw;font-size:7.4cqw;font-weight:800;line-height:1;letter-spacing:-.02em}
+.jdate{font-size:2.6cqw;font-weight:700;background:rgba(255,255,255,.18);padding:1cqw 2.2cqw;border-radius:99cqw}
+.jribbon{background:var(--gold);color:#241a05;font-weight:800;font-size:2.7cqw;text-align:center;padding:1.2cqw 2cqw;letter-spacing:.02em}
+.jgrid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:2.4cqw;padding:3cqw 3.4cqw 0;height:calc(100cqh - 19cqw - 5.4cqw - 8cqw)}
+.jcard{position:relative;min-height:0;display:flex;flex-direction:column;padding:1.8cqw;background:#fff;border-radius:2.4cqw;border:.3cqw solid color-mix(in srgb,var(--primary) 16%,#ececec);box-shadow:0 .7cqw 1.8cqw rgba(20,30,50,.09)}
+.jbadge{position:absolute;top:1.2cqw;right:1.2cqw;z-index:2;display:grid;place-items:center;width:9.6cqw;height:9.6cqw;border-radius:50%;background:var(--gold);color:#241a05;text-align:center;font-weight:900;font-size:2.8cqw;line-height:1.05;box-shadow:0 .5cqw 1.2cqw rgba(0,0,0,.2)}
+.jbadge small{display:block;font-size:1.7cqw;font-weight:700}
+.jold{position:absolute;z-index:2;top:2cqw;left:2.2cqw;font-size:2.8cqw;font-weight:600;color:#7b8190;text-decoration:line-through;text-decoration-color:#d33;text-decoration-thickness:.35cqw}
+.jimg{position:relative;flex:1;min-height:0;overflow:hidden;margin-top:3cqw}
+.jimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.jart{position:absolute;inset:.4cqw 0}.jart svg{width:100%;height:100%}
+.jname{font-size:2.3cqw;font-weight:700;line-height:1.16;text-align:center;height:5.4cqw;overflow:hidden;margin:.4cqw 0 .8cqw}
+.jprice{display:flex;align-items:baseline;justify-content:center;gap:.5cqw;padding:.5cqw 1.2cqw .7cqw;border-radius:1.8cqw;background:var(--primary);color:#fff}
+.jprice b{font-size:6.4cqw;font-weight:900;line-height:1;letter-spacing:-.03em}
+.jprice sup{font-size:3cqw;font-weight:800;position:relative;top:-2.2cqw}
+.jprice small{font-size:2.2cqw;font-weight:700;opacity:.85}
+.jfoot{position:absolute;left:0;right:0;bottom:0;height:8cqw;padding:0 5cqw;display:flex;align-items:center;justify-content:space-between;font-size:2.2cqw;color:#5d6675}
+.jfoot b{display:grid;place-items:center;min-width:5cqw;height:5cqw;border-radius:99cqw;background:var(--primary);color:#fff;font-size:2.6cqw}
+.jcover{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;color:#fff;background:linear-gradient(150deg,var(--sb1),var(--primary) 55%,var(--c1))}
+.jbackcover{background:linear-gradient(210deg,var(--sb1),var(--primary) 60%,var(--c1))}
+.jorb{position:absolute !important;border-radius:50%;background:rgba(255,255,255,.1)}
+.jorb.o1{width:70cqw;height:70cqw;right:-22cqw;top:-18cqw}
+.jorb.o2{width:44cqw;height:44cqw;left:-16cqw;bottom:8cqw;background:rgba(255,255,255,.07)}
+.jorb.o3{width:26cqw;height:26cqw;right:10cqw;bottom:-8cqw;background:color-mix(in srgb,var(--gold) 55%,transparent)}
+.jcover>*{position:relative;z-index:1}
+.jcover>*:not(.jorb):not(.jstore){margin-left:9cqw}
+.jbig{margin-top:12cqw;font-size:15cqw;font-weight:900;line-height:.95;letter-spacing:-.035em;text-shadow:0 1cqw 3cqw rgba(0,0,0,.2)}
+.jcoversub{margin-top:4cqw;max-width:70cqw;font-size:3.6cqw;line-height:1.4;opacity:.92}
+.jchips{display:flex;flex-wrap:wrap;gap:1.6cqw;margin-top:7cqw}
+.jchips span{background:var(--gold);color:#241a05;font-weight:800;font-size:2.8cqw;padding:1.2cqw 3cqw;border-radius:99cqw}
+.jstore{position:absolute !important;left:9cqw;bottom:8cqw;font-size:3cqw;font-weight:700;opacity:.9}
+
+.jbook-wrap{width:100%;display:flex;justify-content:center;padding:14px 0 14px;overflow:hidden}
+.jbook-pos{transition:transform .9s cubic-bezier(.4,.1,.2,1);flex:none}
+.jbook{position:relative;transform-origin:0 0;perspective:3200px}
+.jleaf{position:absolute;left:var(--jw);top:0;width:var(--jw);height:var(--jh);cursor:pointer;transform-origin:0 50%;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.45,.05,.25,1),z-index .01s linear .44s}
+.jleaf.flipped{transform:rotateY(-180deg)}
+.jface{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 1.2rem 2.4rem rgba(0,0,0,.28)}
+.jface.back{transform:rotateY(180deg)}
+.jface.front::after,.jface.back::after{content:"";position:absolute;inset:0;pointer-events:none}
+.jface.front::after{background:linear-gradient(90deg,rgba(0,0,0,.26),rgba(0,0,0,0) 7%)}
+.jface.back::after{background:linear-gradient(270deg,rgba(0,0,0,.26),rgba(0,0,0,0) 7%)}
+
+.journal-print-root{display:none}
+@media print{
+  @page journal{size:A4;margin:0}
+  body>*:not(.journal-print-root){display:none !important}
+  html,body{background:#fff !important}
+  .journal-print-root{display:block;page:journal;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .jsheet{width:210mm;height:297mm;break-after:page;page-break-after:always;overflow:hidden}
+}
+@media (prefers-reduced-motion:reduce){.jleaf,.jbook-pos{transition-duration:.01s}}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { estimateElasticity, forecast, type DailySale } from '../src/ai/forecast';
 import { DEFAULT_CONFIG, infer, membership } from '../src/ai/fuzzy';
 import { evaluatePrices } from '../src/ai/optimizer';
+import { holidayOn } from '../src/ai/holidays';
 
 const base = { urgency: 30, pressure: 1, velocity: 1, demand: 1, margin: 0.4 };
 
@@ -100,5 +101,34 @@ describe('price optimiser', () => {
   it('never exceeds the maximum discount', () => {
     const r = evaluatePrices({ price: 200, cost: 10, stock: 1000, demandUnits: 1, elasticity: -4, minPct: 5, maxPct: 30 });
     expect(Math.max(...r.candidates.map((c) => c.discountPct))).toBeLessThanOrEqual(30);
+  });
+});
+
+describe('holidays', () => {
+  it('finds the holiday around a date and none in between', () => {
+    expect(holidayOn('2026-12-28')).toMatchObject({ name: 'Yeni il', phase: 'before', daysTo: 1, score: 1 });
+    expect(holidayOn('2026-12-31')).toMatchObject({ name: 'Yeni il', phase: 'during' });
+    expect(holidayOn('2027-01-01')).toMatchObject({ name: 'Yeni il', phase: 'during' });
+    expect(holidayOn('2026-10-10')).toBeNull();
+  });
+
+  it('a holiday makes a month-out, medium-pressure batch worth a small offer; without it there is none', () => {
+    const plain = infer(DEFAULT_CONFIG, { ...base, urgency: 25, pressure: 1.2, velocity: 1 });
+    const holiday = infer(DEFAULT_CONFIG, { ...base, urgency: 25, pressure: 1.2, velocity: 1, holiday: 1 });
+    expect(plain.intensity).toBeLessThan(0.1);
+    expect(holiday.intensity).toBeGreaterThan(plain.intensity);
+    expect(holiday.fired.some((f) => f.id === 'H1')).toBe(true);
+  });
+
+  it('a holiday does not push a discount on a product that sells fast anyway (H4)', () => {
+    const r = infer(DEFAULT_CONFIG, { ...base, urgency: 6, pressure: 0.5, velocity: 2, holiday: 1 });
+    expect(r.fired.some((f) => f.id === 'H4')).toBe(true);
+  });
+
+  it('configs saved before the holiday input existed still work', () => {
+    const { holiday: _h, ...inputs } = DEFAULT_CONFIG.inputs;
+    const old = { ...DEFAULT_CONFIG, inputs, rules: DEFAULT_CONFIG.rules.filter((r) => !r.id.startsWith('H')) };
+    const r = infer(old, { ...base, urgency: 25, pressure: 1.2, velocity: 1, holiday: 1 });
+    expect(r.fired.some((f) => f.id === 'H1')).toBe(true);
   });
 });

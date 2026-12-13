@@ -192,7 +192,8 @@ export class AuthService {
         await this.event(c, { userId: u.id, companyId: u.company_id, identifier: ident, event: 'disabled_account' }, info);
         return { error: NOT_ALLOWED, status: HttpStatus.UNAUTHORIZED };
       }
-      if (u.locked_until && new Date(u.locked_until) > new Date()) {
+      // Forgot password stays open while locked: the emailed code proves the email, and a verified code clears the lock.
+      if (!opts.reset && u.locked_until && new Date(u.locked_until) > new Date()) {
         await this.event(c, { userId: u.id, companyId: u.company_id, identifier: ident, event: 'locked' }, info);
         return { error: 'Account is temporarily locked after failed attempts. Try again later.', status: HttpStatus.LOCKED };
       }

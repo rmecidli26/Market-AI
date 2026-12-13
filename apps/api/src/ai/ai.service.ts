@@ -12,6 +12,7 @@ import { todayBaku } from '../common/http';
 import { NotifyService } from '../notify/notify.service';
 import { estimateElasticity, forecast, type DailySale } from './forecast';
 import { DEFAULT_CONFIG, infer, type FuzzyConfig } from './fuzzy';
+import { holidayOn } from './holidays';
 import { evaluatePrices } from './optimizer';
 
 export const DEFAULT_ELASTICITY = -2;
@@ -160,6 +161,7 @@ export class AiService {
       [b.variant_id],
     );
     const demand = peers?.med > 0 ? fc.perDay / peers.med : 1;
+    const hol = holidayOn(today);
     const price = Number(b.price);
     const cost = Number(b.cost_price || b.purchase_price);
     const margin = price > 0 ? (price - cost) / price : 0;
@@ -169,6 +171,7 @@ export class AiService {
       velocity: fc.velocityRatio,
       demand: r3(demand),
       margin: r3(margin),
+      holiday: hol?.score ?? 0,
     };
     const fz = infer(config, inputs);
     const elasticity = estimateElasticity(sales);
@@ -218,6 +221,8 @@ export class AiService {
       Math.max(0, Math.round(b.quantity_on_hand - demandForBatch)),
     );
     const reasons: string[] = fz.fired.slice(0, 3).map((f) => `${f.id}: ${f.note ?? f.then}`);
+    if (hol && fz.fired.some((f) => f.id.startsWith('H')))
+      reasons.unshift(`Bayram / Holiday: ${hol.name} (${hol.phase === 'during' ? 'davam edir / on now' : `${hol.daysTo} gün qalıb / in ${hol.daysTo} days`})`);
     if (target > 0 && discountPct === 0)
       reasons.push(
         'Fuzzy rules suggest a discount, but no price in the window beats the full price: monitor',
@@ -259,6 +264,7 @@ export class AiService {
         engine: config.version ?? `v${version}`,
         inputs,
         forecast: { ...fc, demandForBatch: r3(demandForBatch), stockAhead: ahead.q },
+        holiday: hol,
         memberships: fz.memberships,
         firedRules: fz.fired,
         elasticity: { value: e, estimated: elasticity !== null },

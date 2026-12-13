@@ -1,0 +1,7 @@
+﻿group_code,group_name,brand,category,product_name,full_name,variant,sku,barcode,size_value,size_unit,purchase_price,cost_price,selling_price,shelf_life_days,image_url
+SUD,Süd məhsulları,Test Süd,Süd məhsulları,Kefir 2.5%,Kefir 2.5% 1 L,2.5%,TS-KEFIR-1L,,1,l,1.20,1.25,2.10,12,
+PENDIR,Pendir,Test Pendir,Süd məhsulları,Ağ pendir,Ağ pendir 300 q,Duzlu,TS-CHEESE-300,,300,g,3.40,3.60,5.20,45,
+YUMURTA,Yumurta,Test Ferma,Yumurta,Yumurta C1,Yumurta C1 10 ədəd,C1,TS-EGG-10,,10,pcs,2.30,2.40,3.50,28,
+SUD,Süd məhsulları,Test Süd,Süd məhsulları,Qaymaq 20%,Qaymaq 20% 200 q,20%,TS-CREAM-200,,200,g,1.50,1.55,2.40,14,
+TEREVEZ,Tərəvəz,Test Bağ,Meyvə və tərəvəz,Pomidor,Pomidor 1 kq,Təzə,TS-TOMATO-1KG,,1,kg,1.30,1.40,2.20,7,
+MEYVE,Meyvə,Test Bağ,Meyvə və tərəvəz,Alma,Alma 1 kq,Qırmızı,TS-APPLE-1KG,,1,kg,1.10,1.20,1.90,20,

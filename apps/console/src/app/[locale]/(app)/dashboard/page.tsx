@@ -106,6 +106,10 @@ const expiryPill = (d: number) =>
 export default function Dashboard() {
   const { t, can, href, me } = useSession();
   const [branch, setBranch] = useState('');
+  useEffect(() => {
+    const br = new URLSearchParams(window.location.search).get('branch');
+    if (br) setBranch(br);
+  }, []);
   const [days, setDays] = useState(30);
   const [rec, setRec] = useState(0);
   const [sim, setSim] = useState<{ batchId: string; pct?: number } | null>(null);
@@ -222,6 +226,7 @@ export default function Dashboard() {
           bars
         />
       </div>
+      <div className="chart-note" style={{ marginTop: -6 }}>{t('dash.noteKpi')}</div>
 
       <div className="grid g-dash1">
         <Panel
@@ -284,6 +289,7 @@ export default function Dashboard() {
               </>
             )}
           />
+          <div className="chart-note">{t('dash.noteRevenue')}</div>
         </Panel>
 
         <Panel icon="cart" title={t('dash.byGroup')}>
@@ -300,6 +306,7 @@ export default function Dashboard() {
               }
             />
           </div>
+          <div className="chart-note">{t('dash.noteDonut')}</div>
         </Panel>
 
         <Panel

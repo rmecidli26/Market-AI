@@ -1,4 +1,5 @@
 'use client';
+import { useId } from 'react';
 /**
  * Product picture: the uploaded photo (image_url) when there is one, otherwise a drawn
  * illustration chosen from the product name (bottle, oil, milk, bread, water, package).
@@ -32,6 +33,8 @@ function kindOf(name: string): Kind {
 const hue = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
 
 export function ProductArt({ name, size = 44 }: { name: string; size?: number }) {
+  // Unique gradient id: the same drawing can appear twice (page and print copy), and url(#id) must not point into a hidden copy.
+  const gid = 'sd' + useId().replace(/:/g, '');
   const k = kindOf(name);
   const h = hue(name);
   const common = { width: size, height: size, viewBox: '0 0 64 64', 'aria-hidden': true } as const;
@@ -40,7 +43,7 @@ export function ProductArt({ name, size = 44 }: { name: string; size?: number })
       return (
         <svg {...common}>
           <defs>
-            <linearGradient id="sd" x1="0" x2="1">
+            <linearGradient id={gid} x1="0" x2="1">
               <stop offset="0" stopColor="#3b0d0a" />
               <stop offset=".45" stopColor="#7a1d14" />
               <stop offset="1" stopColor="#2a0806" />
@@ -48,7 +51,7 @@ export function ProductArt({ name, size = 44 }: { name: string; size?: number })
           </defs>
           <path
             d="M28 4h8v6c0 3 5 6 5 12v34a4 4 0 0 1-4 4H27a4 4 0 0 1-4-4V22c0-6 5-9 5-12z"
-            fill="url(#sd)"
+            fill={`url(#${gid})`}
           />
           <rect x="27.5" y="2" width="9" height="4" rx="1" fill="#c81e1e" />
           <rect x="23" y="30" width="18" height="12" fill="#d92323" />

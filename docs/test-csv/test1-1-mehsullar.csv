@@ -1,0 +1,11 @@
+﻿group_code,group_name,brand,category,product_name,full_name,variant,sku,barcode,size_value,size_unit,purchase_price,cost_price,selling_price,shelf_life_days,image_url
+SUD,Süd məhsulları,Test Süd,Süd məhsulları,Süd 3.2%,Süd 3.2% 1 L,3.2%,TS-MILK-1L,,1,l,1.40,1.45,2.20,10,
+SUD,Süd məhsulları,Test Süd,Süd məhsulları,Qatıq,Qatıq 500 q,Klassik,TS-YOG-500,,500,g,0.85,0.90,1.45,14,
+TOYUQ,Toyuq məhsulları,Test Ferma,Ət və toyuq,Toyuq filesi,Toyuq filesi 1 kq,Soyudulmuş,TS-CHK-1KG,,1,kg,5.30,5.50,8.90,6,
+SUD,Süd məhsulları,Test Süd,Süd məhsulları,Kəsmik 9%,Kəsmik 9% 400 q,9%,TS-CURD-400,,400,g,2.10,2.20,3.30,15,
+SIRE,Meyvə şirələri,Test Şirə,İçkilər,Alma şirəsi,Alma şirəsi 1 L,Alma,TS-JUICE-1L,,1,l,1.40,1.45,2.30,120,
+KOLBASA,Kolbasa məmulatları,Test Ət,Ət və toyuq,Süd sosisi,Süd sosisi 400 q,Klassik,TS-SAUS-400,,400,g,3.00,3.20,4.80,30,
+DUYU,Düyü,Test Taxıl,Taxıl və makaron,Düyü,Düyü 1 kq,Uzun dənəli,TS-RICE-1KG,,1,kg,2.20,2.30,3.40,540,
+MAKARON,Makaron,Test Taxıl,Taxıl və makaron,Makaron,Makaron 500 q,Spagetti,TS-PASTA-500,,500,g,0.95,1.00,1.60,360,
+YAG,Bitki yağı,Test Yağ,Yağ və ədviyyat,Günəbaxan yağı,Günəbaxan yağı 1 L,Rafinə,TS-OIL-1L,,1,l,2.60,2.70,3.90,365,
+SEKER,Şəkər,Test Şəkər,Şəkər və şirniyyat,Şəkər,Şəkər 1 kq,Toz,TS-SUGAR-1KG,,1,kg,1.30,1.35,1.95,540,

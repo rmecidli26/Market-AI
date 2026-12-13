@@ -1,7 +1,8 @@
 import { Body, Controller, Get, HttpCode, Module, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser, RequirePermissions, type AuthUser } from '../common/auth-user';
-import { parse } from '../common/http';
+import { parse, todayBaku } from '../common/http';
+import { holidayOn } from './holidays';
 import { AiService } from './ai.service';
 
 const Decision = z.object({ decision: z.enum(['approved', 'rejected']), note: z.string().max(500).optional().nullable() });
@@ -16,6 +17,13 @@ export class AiController {
   run(@CurrentUser() u: AuthUser, @Body() body: unknown) {
     const b = parse(z.object({ branchId: z.string().uuid().optional(), groupId: z.string().uuid().optional() }), body ?? {});
     return this.ai.run(u, b);
+  }
+
+  /** The holiday the discount engine is currently taking into account (null when none is close). */
+  @Get('holiday')
+  @RequirePermissions('discount.view')
+  holiday() {
+    return { holiday: holidayOn(todayBaku()) };
   }
 
   @Get('simulate/:batchId')

@@ -12,6 +12,8 @@ export interface FuzzyConfig {
     velocity: Record<'very_slow' | 'slow' | 'normal' | 'fast' | 'very_fast', Shape>; // 7d / 90d median
     demand: Record<'very_low' | 'low' | 'medium' | 'high', Shape>; // branch forecast / category median
     margin: Record<'thin' | 'moderate' | 'wide', Shape>; // (price - cost) / price
+    /** 0..1 holiday closeness (see holidays.ts). Optional so that configs saved before it existed still load. */
+    holiday?: Record<'none' | 'near' | 'on', Shape>;
   };
   output: Record<'none' | 'small' | 'moderate' | 'strong' | 'maximum', Shape>;
   rules: Rule[];
@@ -37,6 +39,7 @@ export const DEFAULT_CONFIG: FuzzyConfig = {
     velocity: { very_slow: [-INF, -INF, 0.3, 0.45], slow: [0.3, 0.6, 0.6, 1.0], normal: [0.6, 1.0, 1.0, 1.5], fast: [1.0, 1.5, 1.5, 2.2], very_fast: [1.5, 2.2, INF, INF] },
     demand: { very_low: [-INF, -INF, 0.3, 0.6], low: [0.4, 0.7, 0.7, 1.0], medium: [0.8, 1.0, 1.0, 1.3], high: [1.1, 1.4, INF, INF] },
     margin: { thin: [-INF, -INF, 0.08, 0.15], moderate: [0.1, 0.2, 0.2, 0.35], wide: [0.25, 0.4, INF, INF] },
+    holiday: { none: [-INF, -INF, 0.05, 0.25], near: [0.1, 0.4, 0.6, 0.85], on: [0.7, 0.9, INF, INF] },
   },
   output: { none: [0, 0, 0, 0.15], small: [0.05, 0.2, 0.2, 0.35], moderate: [0.3, 0.45, 0.45, 0.6], strong: [0.55, 0.7, 0.7, 0.85], maximum: [0.8, 1, 1, 1] },
   discountRange: [5, 50],
@@ -55,6 +58,11 @@ export const DEFAULT_CONFIG: FuzzyConfig = {
     // Early offers: about a month before expiry, a batch that is clearly too big for its sales gets a gentle discount.
     { id: 'R13', if: { urgency: ['low', 'very_low'], pressure: ['high', 'very_high'], velocity: ['very_slow', 'slow'] }, then: 'small', note: 'Expiry is within a month, stock is far above forecast sales: early offer' },
     { id: 'R14', if: { urgency: ['low'], pressure: ['very_high'], velocity: ['very_slow'] }, then: 'moderate', note: 'Under three weeks left, stock far above forecast sales and sales are very slow' },
+    // Holidays: shelves are busy, shoppers compare prices. A shop manager puts near-expiry stock on offer then.
+    { id: 'H1', if: { holiday: ['near', 'on'], urgency: ['low', 'very_low'], pressure: ['medium', 'high', 'very_high'] }, then: 'small', note: 'Holiday shopping: a visible offer on stock that is a month from expiry clears it with the rush' },
+    { id: 'H2', if: { holiday: ['near', 'on'], urgency: ['medium'], pressure: ['medium', 'high', 'very_high'] }, then: 'moderate', note: 'Holiday shopping and under two weeks left: offer a real discount while the shop is busy' },
+    { id: 'H3', if: { holiday: ['near', 'on'], urgency: ['critical', 'high'], pressure: ['medium', 'high', 'very_high'] }, then: 'strong', note: 'Holiday and very little time left: sell it now, before the holiday is over' },
+    { id: 'H4', if: { holiday: ['near', 'on'], pressure: ['very_low', 'low'], velocity: ['fast', 'very_fast'] }, then: 'none', note: 'Holiday demand already sells this product: no discount needed' },
     { id: 'R12', if: { urgency: ['medium', 'high'], pressure: ['very_low', 'low'], velocity: ['normal', 'fast', 'very_fast'] }, then: 'none', note: 'Stock is selling on time' },
   ],
 };
@@ -72,6 +80,8 @@ export interface FuzzyInputs {
   velocity: number;
   demand: number;
   margin: number;
+  /** 0 when no holiday is close */
+  holiday?: number;
 }
 
 export interface FuzzyResult {
@@ -80,16 +90,29 @@ export interface FuzzyResult {
   fired: { id: string; strength: number; then: string; note?: string }[];
 }
 
-export function fuzzify(cfg: FuzzyConfig, x: FuzzyInputs): Record<string, Record<string, number>> {
+/** Adds the holiday input and its rules to a config saved before they existed, so old configs keep working. */
+export function withHoliday(cfg: FuzzyConfig): FuzzyConfig {
+  if (cfg.inputs.holiday) return cfg;
+  const have = new Set(cfg.rules.map((r) => r.id));
+  return {
+    ...cfg,
+    inputs: { ...cfg.inputs, holiday: DEFAULT_CONFIG.inputs.holiday },
+    rules: [...cfg.rules, ...DEFAULT_CONFIG.rules.filter((r) => r.id.startsWith('H') && !have.has(r.id))],
+  };
+}
+
+export function fuzzify(cfgIn: FuzzyConfig, x: FuzzyInputs): Record<string, Record<string, number>> {
+  const cfg = withHoliday(cfgIn);
   const out: Record<string, Record<string, number>> = {};
   for (const [input, sets] of Object.entries(cfg.inputs)) {
     out[input] = {};
-    for (const [name, shape] of Object.entries(sets)) out[input][name] = round(membership((x as any)[input], shape as Shape));
+    for (const [name, shape] of Object.entries(sets)) out[input][name] = round(membership(Number((x as any)[input] ?? 0), shape as Shape));
   }
   return out;
 }
 
-export function infer(cfg: FuzzyConfig, x: FuzzyInputs): FuzzyResult {
+export function infer(cfgIn: FuzzyConfig, x: FuzzyInputs): FuzzyResult {
+  const cfg = withHoliday(cfgIn);
   const m = fuzzify(cfg, x);
   const fired: FuzzyResult['fired'] = [];
   const outStrength: Record<string, number> = {};
