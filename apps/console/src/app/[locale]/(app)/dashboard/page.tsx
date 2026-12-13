@@ -1,5 +1,5 @@
 'use client';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AreaChart, Donut, Sparkline } from '@/components/charts';
 import { Icon, Logo } from '@/components/icons';
 import { ProductImage } from '@/components/product-image';
