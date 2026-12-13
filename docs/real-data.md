@@ -101,3 +101,12 @@ Məhsul importunda (`products`) `image_url` sütunu var: məhsulun şəklinə ht
 ## Giriş səhifəsinin şəkli
 
 Giriş formasının yanında şəkil göstərilir. Varsayılan olaraq çəkilmiş biznes şəkli (şəhər silueti, analitika paneli, artım qrafiki) çıxır. Öz real fotonuzu qoymaq üçün şəkli `apps/console/public/login-hero.jpg` adı ilə əlavə edin (təklif olunan ölçü 1200×880, yatay). Fayl varsa avtomatik o göstərilir, yoxdursa rəsm qalır. Şəkil üçün öz çəkdiyiniz və ya istifadə hüququ olan foto seçin.
+
+## Məhsul şəkilləri (linklə, yaddaş işlətmədən)
+
+Şəkil bazada fayl kimi yox, **https linki** kimi saxlanır, buna görə yaddaş işlənmir. Üç yol var:
+1. CSV-də `image_url` sütunu (idxal).
+2. Məhsul formasında "Şəkil linki" xanası (yükləmə düyməsi yaddaş işlədir, link işlətmir).
+3. Hazır migrasiya `0021_product_photo_links.sql`: adı dəqiq uyğun gələn və şəkli olmayan məhsullara Open Food Facts-dakı real qablaşdırma şəklini link kimi yazır (Coca-Cola Zero, Coca-Cola banka, Barilla Fusilli, Lay's paprika, Cheetos). Şəkillər openfoodfacts.org saytının istifadəçilərinindir (CC BY-SA 3.0).
+
+Linki olmayan məhsullarda çəkilmiş ikon göstərilir. Başqa brendin şəklini qoymuruq ki, vərəqədə səhv qablaşdırma görünməsin.

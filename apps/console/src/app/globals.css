@@ -1918,3 +1918,9 @@ tfoot td {
 .login-slogan{font-size:22px;font-weight:700;line-height:1.35;max-width:780px;color:#fff;letter-spacing:.2px}
 .login-slogan::first-line{color:var(--gold)}
 @media (max-height:860px){.login-slogan{font-size:19px}}
+/* Sign-in picture fills the free width of the left side */
+.auth-hero{padding:40px 56px}
+.login-art{max-width:none;width:100%}
+.login-art img,.login-art svg{width:100%;max-height:64vh}
+.login-art img{aspect-ratio:auto;height:auto;object-fit:cover}
+.login-slogan{max-width:none;font-size:clamp(20px,1.9vw,30px)}
