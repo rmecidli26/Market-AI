@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom';
 import { Icon } from './icons';
 import { CoverArt, coverBackground, PortraitHero, type CoverHero, type CoverKey } from './journal-covers';
-import { ProductArt } from './product-image';
+import { PhotoOrArt } from './product-image';
 import { useSession } from './session';
 
 export interface JItem {
@@ -137,7 +137,7 @@ export function JPage({ data, meta }: { data: JPageData; meta: JMeta }) {
             </div>
             <div className="jold">{(Number(it.current_price) / 100).toFixed(2)}</div>
             <div className="jimg">
-              {it.image_url ? <img src={it.image_url} alt="" /> : <span className="jart"><ProductArt name={it.full_name} size={64} /></span>}
+              <PhotoOrArt name={it.full_name} url={it.image_url} size={64} wrapArt />
             </div>
             <div className="jname">{clean(it.full_name)}</div>
             <div className="jprice">

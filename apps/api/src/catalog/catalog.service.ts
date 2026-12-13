@@ -50,6 +50,43 @@ export const imageExpr = (alias: string) =>
 
 @Injectable()
 export class CatalogService {
+  private readonly photoCache = new Map<string, { at: number; url: string | null }>();
+
+  /**
+   * Real photos for kinds of products (milk, eggs, bread...), as web links to Wikipedia's lead pictures.
+   * Only links are returned and kept (in memory for a day); no picture is stored anywhere.
+   */
+  async photoLinks(raw: string): Promise<Record<string, string | null>> {
+    const titles = [...new Set(raw.split(',').map((t) => t.trim()).filter((t) => /^[A-Za-z0-9_()%'.-]{2,80}$/.test(t)))].slice(0, 60);
+    const out: Record<string, string | null> = {};
+    await Promise.all(
+      titles.map(async (t) => {
+        const hit = this.photoCache.get(t);
+        if (hit && Date.now() - hit.at < (hit.url ? 86_400_000 : 600_000)) {
+          out[t] = hit.url;
+          return;
+        }
+        let url: string | null = null;
+        try {
+          const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(t)}`, {
+            headers: { 'User-Agent': 'MarketAI/1.0 (supermarket console)', Accept: 'application/json' },
+            signal: AbortSignal.timeout(5000),
+          });
+          if (r.ok) {
+            const j: any = await r.json();
+            const src = j?.thumbnail?.source;
+            if (typeof src === 'string' && /^https:\/\/upload\.wikimedia\.org\//.test(src)) url = src;
+          }
+        } catch {
+          /* no internet from the server: the console keeps its drawn icons */
+        }
+        this.photoCache.set(t, { at: Date.now(), url });
+        out[t] = url;
+      }),
+    );
+    return out;
+  }
+
   constructor(
     private readonly db: Db,
     private readonly audit: AuditService,

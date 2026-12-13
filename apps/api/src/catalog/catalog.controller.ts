@@ -58,6 +58,12 @@ export class CatalogController {
     return this.svc.meta(u);
   }
 
+  @Get('photo-links')
+  @RequirePermissions('catalog.view')
+  photoLinks(@Query('titles') titles?: string) {
+    return this.svc.photoLinks(titles ?? '');
+  }
+
   @Get('variants')
   @RequirePermissions('catalog.view')
   list(@CurrentUser() u: AuthUser, @Query() q: Record<string, string>) {

@@ -110,3 +110,7 @@ Giriş formasının yanında şəkil göstərilir. Varsayılan olaraq çəkilmi�
 3. Hazır migrasiya `0021_product_photo_links.sql`: adı dəqiq uyğun gələn və şəkli olmayan məhsullara Open Food Facts-dakı real qablaşdırma şəklini link kimi yazır (Coca-Cola Zero, Coca-Cola banka, Barilla Fusilli, Lay's paprika, Cheetos). Şəkillər openfoodfacts.org saytının istifadəçilərinindir (CC BY-SA 3.0).
 
 Linki olmayan məhsullarda çəkilmiş ikon göstərilir. Başqa brendin şəklini qoymuruq ki, vərəqədə səhv qablaşdırma görünməsin.
+
+## Şəkli olmayan məhsullar üçün real foto (avtomatik)
+
+Məhsulun öz şəkli (`image_url`) yoxdursa, konsol adından növünü tanıyır (süd, yumurta, çörək, lavaş, pendir, yağ, çay, makaron, meyvə-tərəvəz, ət, toyuq və s.) və həmin növün real fotosunu göstərir. Foto Vikipediyanın əsas şəklidir, API linki bir dəfə tapıb gündəlik yaddaşında saxlayır (`GET /catalog/photo-links`). Heç bir şəkil fayl kimi saxlanmır. Bu şəkil növü göstərir, dəqiq brend qabını yox. Dəqiq qab üçün məhsula öz linkini qoyun. Brend qablı içkilər, konservlər və yarımfabrikatlar üçün foto tapılmır, çəkilmiş ikon qalır. Server internetə çıxa bilmirsə, ikonlar qalır. Qaydalar `apps/console/src/lib/product-photos.ts` faylındadır.

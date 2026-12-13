@@ -1,5 +1,6 @@
 'use client';
-import { useId } from 'react';
+import { useId, useState } from 'react';
+import { useProductPhoto } from '@/lib/product-photos';
 /**
  * Product picture: the uploaded photo (image_url) when there is one, otherwise a drawn
  * illustration chosen from the product name (bottle, oil, milk, bread, water, package).
@@ -258,9 +259,18 @@ export function ProductImage({
   const px = size === 'xl' ? 200 : size === 'lg' ? 130 : 38;
   return (
     <div className={`pimg ${size === 'md' ? '' : size}`}>
-      {url ? <img src={url} alt={name} loading="lazy" /> : <ProductArt name={name} size={px} />}
+      <PhotoOrArt name={name} url={url} size={px} />
     </div>
   );
+}
+
+/** Photo (own, or a real photo of the product kind); the drawn icon when there is none or it cannot load. */
+export function PhotoOrArt({ name, url, size, wrapArt }: { name: string; url?: string | null; size: number; wrapArt?: boolean }) {
+  const photo = useProductPhoto(name, url);
+  const [bad, setBad] = useState<string | null>(null);
+  if (photo && bad !== photo) return <img src={photo} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(photo)} />;
+  const art = <ProductArt name={name} size={size} />;
+  return wrapArt ? <span className="jart">{art}</span> : art;
 }
 
 /** Shrinks a picked photo to at most `max` px and returns a JPEG/PNG data URL small enough to store. */
