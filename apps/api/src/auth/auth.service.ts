@@ -1,3 +1,4 @@
+import { otpEmail } from '../notify/otp-email';
 import { accessList } from './access-list';
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import {
@@ -33,7 +34,7 @@ export interface ClientInfo {
 }
 
 const PASSWORD_NOT_SET = 'Bu hesab üçün hələ şifrə yaradılmayıb. Emailinizə kod göndərək, təsdiqləyib şifrənizi yaradın.';
-const ALREADY_HAS_PASSWORD = 'Bu hesabın artıq şifrəsi var: email və şifrə ilə daxil olun. Şifrəni unutmusunuzsa, admin İşçilər bölməsindən sıfırlasın.';
+const ALREADY_HAS_PASSWORD = 'Bu hesabın artıq şifrəsi var: email və şifrə ilə daxil olun. Şifrəni unutmusunuzsa, giriş səhifəsində "Şifrəni unutdum" düyməsini basın.';
 const NOT_ALLOWED = 'Bu email üçün giriş icazəsi yoxdur. Adminə yazın: sizi İşçilər bölməsinə və ya access-emails.txt faylına əlavə etsin.';
 const GENERIC = 'Email / Account ID or password is incorrect';
 const CANNOT_SEND = 'The sign-in code could not be sent: email delivery is not working. Contact your administrator.';
@@ -177,7 +178,7 @@ export class AuthService {
   async emailLogin(
     identifier: string,
     info: ClientInfo,
-    opts: { activation?: boolean } = {},
+    opts: { activation?: boolean; reset?: boolean } = {},
   ): Promise<{ token: string; maskedEmail: string; otpExpiresInSec: number }> {
     if (!this.mail.configured && this.env.NODE_ENV === 'production' && !this.env.DEMO_SHOW_OTP_IN_LOGS) {
       throw new HttpException({ message: CANNOT_SEND }, HttpStatus.SERVICE_UNAVAILABLE);
@@ -203,11 +204,11 @@ export class AuthService {
       const token = randomBytes(32).toString('base64url');
       const s = await one(
         c,
-        `INSERT INTO user_sessions (user_id, company_id, token_hash, state, ip, user_agent, expires_at)
-         VALUES ($1, $2, $3, 'otp_pending', $4, $5, now() + make_interval(mins => $6)) RETURNING id`,
-        [u.id, u.company_id, hashToken(token), info.ip, info.userAgent, LIMITS.pendingSessionMinutes],
+        `INSERT INTO user_sessions (user_id, company_id, token_hash, state, ip, user_agent, expires_at, password_reset)
+         VALUES ($1, $2, $3, 'otp_pending', $4, $5, now() + make_interval(mins => $6), $7) RETURNING id`,
+        [u.id, u.company_id, hashToken(token), info.ip, info.userAgent, LIMITS.pendingSessionMinutes, !!opts.reset],
       );
-      const sent = await this.issueOtp(c, u, s.id, info, ident);
+      const sent = await this.issueOtp(c, u, s.id, info, ident, !!opts.reset);
       if ('error' in sent) return sent;
       return { token, maskedEmail: maskEmail(u.email), otpExpiresInSec: LIMITS.otpValidMinutes * 60 };
     });
@@ -344,6 +345,7 @@ export class AuthService {
     sessionId: string,
     info: ClientInfo,
     ident: string,
+    reset = false,
   ): Promise<{ ok: true } | { error: string; status: number }> {
     const recent = await one(
       c,
@@ -375,14 +377,8 @@ export class AuthService {
       `INSERT INTO otp_verifications (user_id, session_id, code_hash, expires_at) VALUES ($1, $2, $3, now() + make_interval(mins => $4))`,
       [u.id, sessionId, this.otpHash(sessionId, code), LIMITS.otpValidMinutes],
     );
-    const delivery = await this.mail.send(
-      c,
-      u.company_id,
-      u.email,
-      `Market AI giriş kodu: ${code}`,
-      `Giriş kodunuz: ${code}\nKod ${LIMITS.otpValidMinutes} dəqiqə etibarlıdır və yalnız bir dəfə istifadə olunur.\n\nYour Market AI login code: ${code} (valid ${LIMITS.otpValidMinutes} minutes).\n\nBu girişi siz etməmisinizsə, şifrənizi dəyişin.`,
-      code,
-    );
+    const mailBody = otpEmail({ code, minutes: LIMITS.otpValidMinutes, purpose: reset ? 'reset' : 'login' });
+    const delivery = await this.mail.send(c, u.company_id, u.email, mailBody.subject, mailBody.text, code, mailBody.html);
     if (
       (!this.mail.configured && this.env.NODE_ENV === 'development') ||
       this.env.DEMO_SHOW_OTP_IN_LOGS
@@ -413,7 +409,7 @@ export class AuthService {
     const r = await this.db.platform(async (c) => {
       const s = await one(
         c,
-        `SELECT s.id, u.id AS user_id, u.company_id, u.email FROM user_sessions s JOIN users u ON u.id = s.user_id
+        `SELECT s.id, s.password_reset, u.id AS user_id, u.company_id, u.email FROM user_sessions s JOIN users u ON u.id = s.user_id
                                WHERE s.token_hash = $1 AND s.state = 'otp_pending' AND s.expires_at > now()`,
         [hashToken(token)],
       );
@@ -424,6 +420,7 @@ export class AuthService {
         s.id,
         info,
         s.email,
+        !!s.password_reset,
       );
       if ('error' in sent) return sent;
       return { maskedEmail: maskEmail(s.email) };
@@ -535,7 +532,7 @@ export class AuthService {
       const s = await one(
         c,
         `SELECT s.id AS session_id, s.last_seen_at, u.id, u.account_code, u.full_name, u.email, u.company_id, u.branch_id,
-                u.status, u.theme, u.preferred_locale, u.must_change_password, (u.password_hash IS NOT NULL) AS password_set, r.code AS role, r.scope, co.name AS company_name, br.name AS branch_name
+                u.status, u.theme, u.preferred_locale, u.must_change_password, (u.password_hash IS NOT NULL) AS password_set, s.password_reset, r.code AS role, r.scope, co.name AS company_name, br.name AS branch_name
            FROM user_sessions s JOIN users u ON u.id = s.user_id JOIN roles r ON r.id = u.role_id
            LEFT JOIN companies co ON co.id = u.company_id LEFT JOIN branches br ON br.id = u.branch_id
           WHERE s.token_hash = $1 AND s.state = 'active' AND s.expires_at > now() AND u.deleted_at IS NULL`,
@@ -580,7 +577,8 @@ export class AuthService {
         locale: s.preferred_locale,
         // Without passwords (email_otp / open) there is nothing to change, so the flag must not block anyone.
         // In password mode a user without a password yet (first sign-in by emailed code) must create one first.
-        mustChangePassword: loginMode(this.env) === 'password_otp' && (s.must_change_password || !s.password_set),
+        mustChangePassword: loginMode(this.env) === 'password_otp' && (s.must_change_password || !s.password_set || s.password_reset),
+        passwordReset: !!s.password_reset,
         passwordSet: !!s.password_set,
         companyName: s.company_name,
         branchName: s.branch_name,
@@ -615,12 +613,13 @@ export class AuthService {
           HttpStatus.BAD_REQUEST,
         );
       // The first password (account set up through the emailed code) has no current one to check.
-      if (u?.password_hash && !(await argonVerify(u.password_hash, current).catch(() => false)))
+      if (u?.password_hash && !user.passwordReset && !(await argonVerify(u.password_hash, current).catch(() => false)))
         throw new UnauthorizedException('Current password is incorrect');
       await c.query(
         `UPDATE users SET password_hash = $2, password_changed_at = now(), must_change_password = false WHERE id = $1`,
         [user.id, await hashPassword(next)],
       );
+      await c.query(`UPDATE user_sessions SET password_reset = false WHERE id = $1`, [user.sessionId]);
       await c.query(
         `UPDATE user_sessions SET state = 'revoked', revoked_at = now(), revoke_reason = 'password_changed' WHERE user_id = $1 AND id <> $2 AND state = 'active'`,
         [user.id, user.sessionId],

@@ -7,6 +7,7 @@ import { LOCALES, type TKey } from '@/lib/i18n';
 import { THEMES, type Theme } from '@/lib/themes';
 import { Avatar, useAvatar } from '@/components/shell';
 import { resizeImage } from '@/components/product-image';
+import { PasswordInput } from '@/components/password-input';
 
 export default function Settings() {
   const { t, me, setTheme, can, locale } = useSession();
@@ -119,16 +120,18 @@ function PasswordCard() {
         }}
       >
         <Field label={t('auth.current')}>
-          <input
-            type="password"
+          <PasswordInput
+            showLabel={t('auth.show')}
+            hideLabel={t('auth.hide')}
             value={f.current}
             onChange={(e) => setF({ ...f, current: e.target.value })}
             required
           />
         </Field>
         <Field label={t('auth.new')}>
-          <input
-            type="password"
+          <PasswordInput
+            showLabel={t('auth.show')}
+            hideLabel={t('auth.hide')}
             autoComplete="new-password"
             minLength={10}
             value={f.next}

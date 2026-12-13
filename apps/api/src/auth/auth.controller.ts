@@ -55,6 +55,18 @@ export class AuthController {
     return { otpRequired: true, maskedEmail: r.maskedEmail, otpExpiresInSec: r.otpExpiresInSec };
   }
 
+  /** Forgot password: emails a code first (no password needed); after it is verified the user must set a new password. */
+  @Public()
+  @Post('forgot')
+  @HttpCode(200)
+  async forgot(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    if (this.mode !== 'password_otp') throw new BadRequestException('Only used when sign-in is by password and code');
+    const o = parse(z.object({ identifier: z.string().min(1).max(200) }), body);
+    const r = await this.auth.emailLogin(o.identifier, info(req), { reset: true });
+    this.setCookie(res, r.token, LIMITS.pendingSessionMinutes);
+    return { otpRequired: true, maskedEmail: r.maskedEmail, otpExpiresInSec: r.otpExpiresInSec };
+  }
+
   /** Tells the login page which fields to show. */
   @Public()
   @Get('config')
@@ -94,7 +106,7 @@ export class AuthController {
     return {
       id: u.id, accountCode: u.accountCode, fullName: u.fullName, email: u.email, companyId: u.companyId,
       branchId: u.branchId, role: u.role, scope: u.scope, permissions: [...u.permissions].sort(),
-      theme: u.theme, locale: u.locale, home: homeFor(u.role), mustChangePassword: u.mustChangePassword, passwordSet: u.passwordSet,
+      theme: u.theme, locale: u.locale, home: homeFor(u.role), mustChangePassword: u.mustChangePassword, passwordSet: u.passwordSet, passwordReset: u.passwordReset,
       companyName: u.companyName, branchName: u.branchName,
     };
   }

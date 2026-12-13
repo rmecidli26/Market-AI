@@ -16,6 +16,8 @@ export interface AuthUser {
   mustChangePassword: boolean;
   /** False until the user has chosen a password (first sign-in through the emailed code). */
   passwordSet: boolean;
+  /** True when this session was opened through "forgot password": a new password needs no old one. */
+  passwordReset: boolean;
   companyName: string | null;
   branchName: string | null;
 }

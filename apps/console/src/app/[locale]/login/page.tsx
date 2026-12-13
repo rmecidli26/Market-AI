@@ -1,5 +1,6 @@
 'use client';
 import { use, useEffect, useState } from 'react';
+import { PasswordInput } from '@/components/password-input';
 import { Icon, Logo } from '@/components/icons';
 import { Motion } from '@/components/motion';
 import { api, ApiError, errorText } from '@/lib/api';
@@ -26,6 +27,7 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
   const [noPassword, setNoPassword] = useState(false);
   // True while creating the first password (there is no current one to type).
   const [firstPassword, setFirstPassword] = useState(false);
+  const [resetPw, setResetPw] = useState(false);
 
   // null = still asking the server which sign-in it uses (a sleeping free server can take a minute).
   // email_otp = email + emailed code (no password); password_otp = password + code; open = no code (demo).
@@ -95,13 +97,23 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
       setMasked(r.maskedEmail);
       setStep('otp');
     });
+  const startReset = () =>
+    run(async () => {
+      if (!identifier.trim()) throw new Error(t('auth.needIdentifier'));
+      const r = await api<{ maskedEmail: string }>('/auth/forgot', { body: { identifier } });
+      setNoPassword(false);
+      setMasked(r.maskedEmail);
+      setPassword('');
+      setStep('otp');
+    });
   const submitOtp = () =>
     run(async () => {
       const r = await api<{ home: string }>('/auth/otp/verify', { body: { code } });
       const me = await api<any>('/auth/me');
       setHome(r.home);
       if (me.mustChangePassword) {
-        setFirstPassword(me.passwordSet === false);
+        setFirstPassword(me.passwordSet === false || !!me.passwordReset);
+        setResetPw(!!me.passwordReset);
         setStep('change');
       } else window.location.href = `/${locale}${r.home}`;
     });
@@ -198,14 +210,20 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
               ) : (
                 <label className="field">
                   <span>{t('auth.password')}</span>
-                  <input
-                    type="password"
+                  <PasswordInput
+                    showLabel={t('auth.show')}
+                    hideLabel={t('auth.hide')}
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
                   />
                 </label>
+              )}
+              {mode === 'password_otp' && (
+                <button type="button" className="linklike" disabled={busy} onClick={startReset}>
+                  {t('auth.forgot')}
+                </button>
               )}
               <button className="btn primary" disabled={busy || mode === null}>
                 {busy ? <span className="spin" /> : mode === 'email_otp' ? t('auth.sendCode') : t('auth.continue')}
@@ -225,9 +243,8 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
                 autoFocus
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                maxLength={6}
                 value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 required
               />
               <button className="btn primary" disabled={busy || code.length !== 6}>
@@ -262,12 +279,14 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
           )}
           {step === 'change' && (
             <form className="stack" onSubmit={(e) => (e.preventDefault(), submitChange())}>
-              <div className="notice warn">{t(firstPassword ? 'auth.createFirst' : 'auth.mustChange')}</div>
+              <div className="notice warn">{t(resetPw ? 'auth.createReset' : firstPassword ? 'auth.createFirst' : 'auth.mustChange')}</div>
               {!firstPassword && (
                 <label className="field">
                   <span>{t('auth.current')}</span>
-                  <input
-                    type="password"
+                  <PasswordInput
+                    showLabel={t('auth.show')}
+                    hideLabel={t('auth.hide')}
+                    autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
@@ -276,8 +295,9 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
               )}
               <label className="field">
                 <span>{t('auth.new')}</span>
-                <input
-                  type="password"
+                <PasswordInput
+                  showLabel={t('auth.show')}
+                  hideLabel={t('auth.hide')}
                   autoComplete="new-password"
                   value={next}
                   onChange={(e) => setNext(e.target.value)}
@@ -286,7 +306,7 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
                 />
               </label>
               <button className="btn primary" disabled={busy}>
-                {t(firstPassword ? 'auth.createBtn' : 'auth.change')}
+                {t(resetPw ? 'auth.resetBtn' : firstPassword ? 'auth.createBtn' : 'auth.change')}
               </button>
             </form>
           )}

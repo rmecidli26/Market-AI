@@ -116,4 +116,23 @@ describe('email + password + emailed code', () => {
     await again.post('/api/v1/auth/otp/verify').send({ code: codeFor(LISTED) }).expect(200);
     await again.get('/api/v1/auth/me').expect(200);
   });
+  it('forgot password: the code comes first, then a new password without the old one', async () => {
+    const email = 'tural.mammadov@demo.market-ai.test';
+    const agent = request.agent(app.getHttpServer());
+    await agent.post('/api/v1/auth/forgot').send({ identifier: email }).expect(200);
+    await agent.post('/api/v1/auth/otp/verify').send({ code: codeFor(email) }).expect(200);
+    const me = await agent.get('/api/v1/auth/me').expect(200);
+    expect(me.body).toMatchObject({ mustChangePassword: true, passwordReset: true });
+    await agent.get('/api/v1/dashboard/summary').expect(403);
+    await agent.post('/api/v1/auth/password').send({ next: 'Bərpa-sifre-2026' }).expect(200);
+    await agent.get('/api/v1/auth/me').expect(200);
+    const again = request.agent(app.getHttpServer());
+    await again.post('/api/v1/auth/login').send({ identifier: email, password: 'Bərpa-sifre-2026' }).expect(200);
+  });
+
+  it('forgot password is refused for a stranger and sends nothing', async () => {
+    const before = outbox.length;
+    await request(app.getHttpServer()).post('/api/v1/auth/forgot').send({ identifier: 'stranger@gmail.com' }).expect(401);
+    expect(outbox.length).toBe(before);
+  });
 });

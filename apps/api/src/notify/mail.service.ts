@@ -25,12 +25,12 @@ export class MailService {
   }
 
   /** secret: a value (OTP, temporary password) that is sent but replaced by •••• in the stored outbox copy. */
-  async send(c: Tx, companyId: string | null, to: string, subject: string, body: string, secret?: string): Promise<'sent' | 'failed' | 'logged_only'> {
+  async send(c: Tx, companyId: string | null, to: string, subject: string, body: string, secret?: string, html?: string): Promise<'sent' | 'failed' | 'logged_only'> {
     let status: 'sent' | 'failed' | 'logged_only' = 'logged_only';
     let error: string | null = null;
     if (this.transport) {
       try {
-        await this.transport.sendMail({ from: this.env.SMTP_FROM, to, subject, text: body });
+        await this.transport.sendMail({ from: this.env.SMTP_FROM, to, subject, text: body, html });
         status = 'sent';
       } catch (e) {
         status = 'failed';
