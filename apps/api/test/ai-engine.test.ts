@@ -21,6 +21,17 @@ describe('Mamdani inference', () => {
     expect(r.fired[0]?.id).toBe('R5');
   });
 
+  it('starts an early offer about a month before expiry when stock is far above sales (R13)', () => {
+    const r = infer(DEFAULT_CONFIG, { ...base, urgency: 28, pressure: 2.5, velocity: 0.5 });
+    expect(r.intensity).toBeGreaterThanOrEqual(0.1);
+    expect(r.fired.map((f) => f.id)).toContain('R13');
+  });
+
+  it('keeps a month-out batch without an offer when the stock will sell in time', () => {
+    const r = infer(DEFAULT_CONFIG, { ...base, urgency: 28, pressure: 0.9, velocity: 1 });
+    expect(r.intensity).toBeLessThan(0.1);
+  });
+
   it('gives a strong-to-maximum discount at critical urgency with high stock pressure (R2)', () => {
     const r = infer(DEFAULT_CONFIG, { ...base, urgency: 1, pressure: 3, velocity: 0.3 });
     expect(r.intensity).toBeGreaterThan(0.7);

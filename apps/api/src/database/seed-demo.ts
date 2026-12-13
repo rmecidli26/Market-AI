@@ -338,9 +338,10 @@ async function seedFullCatalog(c: PoolClient, companyId: string, branchIds: Map<
       inv.loc.push(`R${1 + (idx % 8)}-${1 + (idx % 5)}`);
       // Short-life goods always have a batch close to expiry; long-life goods only sometimes.
       const shortLife = shelf <= 30;
-      const near = shortLife ? Math.min(shelf - 1, [1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 12, 14][int(0, 15)]!) : r() < 0.12 ? int(3, 18) : int(25, Math.max(26, Math.round(shelf * 0.6)));
+      const near = shortLife ? Math.min(shelf - 1, [1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 12, 14][int(0, 15)]!) : r() < 0.12 ? int(3, 18) : r() < 0.4 ? int(15, 30) : int(31, Math.max(32, Math.round(shelf * 0.6)));
       const overstock = r() < 0.4 ? between(1.6, 2.6) : between(0.5, 1);
-      const nearQty = Math.max(3, Math.round(perDay * Math.min(near, 14) * overstock));
+      // Stock is sized against the days left (up to a month), so an overstocked batch is overstocked for real.
+      const nearQty = Math.max(3, Math.round(perDay * Math.min(near, 30) * overstock));
       bt.b.push(bid, bid);
       bt.lot.push(`L${String(idx + 1).padStart(3, '0')}${code}A`, `L${String(idx + 1).padStart(3, '0')}${code}B`);
       bt.exp.push(day(Math.max(1, near)), day(Math.max(near + 3, Math.round(shelf * 0.9))));

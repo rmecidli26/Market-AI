@@ -22,3 +22,8 @@ never changes without an approval, and every proposal stores its full explanatio
 
 Fuzzy logic does not predict sales by itself; it is combined with the statistical forecast. With little
 history, proposals show low confidence.
+
+
+## Erkən təkliflər (1 ay qalmış mallar)
+
+AI vaxtına **30 gün və ya az** qalmış partiyaları təhlil edir. Ehtiyat vaxt bitənə qədər proqnoz satışdan xeyli çoxdursa və satış yavaşdırsa (qaydalar `R13`, `R14`), tarixə 1 ay qalmış belə mal üçün də yumşaq (təxminən 10–20%) endirim təklif olunur. Ehtiyat vaxtında satılacaqsa (`R5`), təklif çıxmır. Təklifləri yeniləmək üçün **Endirimlər → AI endirimlər → AI analizini işə sal** basın.

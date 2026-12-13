@@ -16,7 +16,8 @@ import { evaluatePrices } from './optimizer';
 
 export const DEFAULT_ELASTICITY = -2;
 /** Batches further than this from expiry are not analysed (urgency "very low" never discounts). */
-export const ANALYSE_WITHIN_DAYS = 21;
+/** Batches with this many days (or fewer) left are analysed: about a month, so early offers can start. */
+export const ANALYSE_WITHIN_DAYS = 30;
 
 export interface Analysis {
   batchId: string;

@@ -45,13 +45,16 @@ export const DEFAULT_CONFIG: FuzzyConfig = {
     { id: 'R2', if: { urgency: ['critical'], pressure: ['high', 'very_high'] }, then: 'maximum', note: 'Critical urgency with high stock pressure' },
     { id: 'R3', if: { urgency: ['high'], pressure: ['very_low', 'low'], velocity: ['fast', 'very_fast'] }, then: 'small', note: 'High urgency but sales are fast and stock is low: monitor' },
     { id: 'R4', if: { urgency: ['medium'], demand: ['high'], pressure: ['very_low', 'low'] }, then: 'none', note: 'Demand covers the stock: avoid unnecessary discount' },
-    { id: 'R5', if: { urgency: ['low', 'very_low'] }, then: 'none', note: 'Expiry is far away' },
+    { id: 'R5', if: { urgency: ['low', 'very_low'], pressure: ['very_low', 'low', 'medium'] }, then: 'none', note: 'Expiry is far away and the stock will sell in time' },
     { id: 'R6', if: { urgency: ['medium'], pressure: ['very_high'], velocity: ['very_slow', 'slow'] }, then: 'moderate', note: 'Medium urgency, very high pressure, slow sales: discount and consider transfer' },
     { id: 'R7', if: { margin: ['thin'], pressure: ['medium'] }, then: 'small', note: 'Thin margin: keep the discount small' },
     { id: 'R8', if: { urgency: ['critical'], pressure: ['medium'] }, then: 'strong', note: 'Critical urgency, stock about equal to demand' },
     { id: 'R9', if: { urgency: ['critical'], pressure: ['very_low', 'low'] }, then: 'small', note: 'Critical urgency but stock will likely sell' },
     { id: 'R10', if: { urgency: ['high'], pressure: ['medium'] }, then: 'moderate', note: 'High urgency, stock about equal to demand' },
     { id: 'R11', if: { urgency: ['medium'], pressure: ['high'] }, then: 'small', note: 'Medium urgency, high pressure' },
+    // Early offers: about a month before expiry, a batch that is clearly too big for its sales gets a gentle discount.
+    { id: 'R13', if: { urgency: ['low', 'very_low'], pressure: ['high', 'very_high'], velocity: ['very_slow', 'slow'] }, then: 'small', note: 'Expiry is within a month, stock is far above forecast sales: early offer' },
+    { id: 'R14', if: { urgency: ['low'], pressure: ['very_high'], velocity: ['very_slow'] }, then: 'moderate', note: 'Under three weeks left, stock far above forecast sales and sales are very slow' },
     { id: 'R12', if: { urgency: ['medium', 'high'], pressure: ['very_low', 'low'], velocity: ['normal', 'fast', 'very_fast'] }, then: 'none', note: 'Stock is selling on time' },
   ],
 };

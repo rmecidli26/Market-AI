@@ -13,6 +13,7 @@
     "format:check": "prettier --check .",
     "db:migrate": "pnpm --filter @market-ai/api run db:migrate",
     "db:seed:demo": "pnpm --filter @market-ai/api run db:seed:demo",
+    "db:scenario:transfer": "pnpm --filter @market-ai/api run db:scenario:transfer",
     "dev": "pnpm --parallel --filter @market-ai/api --filter @market-ai/console run dev",
     "build:api": "pnpm --filter @market-ai/schemas run build && pnpm --filter @market-ai/api run build",
     "start:api": "pnpm --filter @market-ai/api run start:prod",

@@ -14,6 +14,7 @@
 | Satışlar | 90 günlük gün-gün satış, təxminən 105 000 sətir: həftə sonu artımı, endirim günlərində satış artımı, dekabrda bayram artımı. Hər satışda həmin günün maya dəyəri saxlanılır (qiymət artımından əvvəlki satışlarda maya da aşağı idi) |
 | Maya tarixçəsi | `cost_history` cədvəli: məhsulun mayası hər dəyişəndə köhnəsi tarixi ilə qalır (trigger yazır, ona görə import, ekran və SQL dəyişiklikləri hamısı düşür) |
 | Stok | Hər filialda hər məhsul üçün 2 partiya. Tez xarab olan məhsullarda biri son tarixə yaxındır, AI endirim təklifləri buradan çıxır |
+| Son istifadə tarixi | Tez xarab olan məhsulların partiyası 1–14 gün, uzun müddətli məhsulların bir hissəsi isə **15–30 gün** qalmış olur. Bəzi partiyalarda ehtiyat satışdan xeyli çoxdur (artıq yığılma). AI belələri üçün **1 ay qalmış** erkən təklif verir, tarixi yaxınlaşdıqca endirim artır. Eyni məhsulu başqa filial daha sürətli satırsa, transfer variantı da çıxır. |
 
 **Nəyi bilmək lazımdır:** qiymətlər realdır, amma maya dəyəri kateqoriyanın adi marjasına görə təxmini hesablanıb (məsələn süd ~24%, içkilər ~28–30%, meyvə ~36%). Barkodlar real deyil (mağazadaxili 2xx kodları). Satış, stok və tarixçə yaradılmış nümunədir, marketlərin öz biznes məlumatı deyil. Şirkət adı "DEMO Market (demo data)" olaraq qalır.
 
@@ -67,3 +68,14 @@ Kassa (POS) qoşulmayıbsa, satışlar **Məhsullar → Satış yüklə** səhif
 3. **Satışları yüklə** basın. Səhifə həmin dövr üçün satış, gəlir, mənfəət və marjanın necə dəyişdiyini (əvvəl → sonra) və hansı məhsulların dəyişdiyini göstərir.
 
 Eyni filial, məhsul və gün yenidən yüklənsə, köhnə sətir əvəz olunur, iki dəfə sayılmır. Yeni satışlar Dashboard və Ətraflı analizdə dərhal görünür; proqnoz və endirim təklifləri növbəti AI analizində yenilənir.
+
+## AI transfer təklifini test etmək
+
+Transfer təklifi o zaman çıxır ki, bir filialda vaxtı yaxınlaşan mal satışdan çox olsun, başqa filial isə eyni malı sürətlə satsın və stoku az qalsın. Bunu bir əmrlə qurmaq olar (yalnız DEMO şirkətə toxunur, stok dəyişiklikləri jurnala "DEMO transfer scenario" qeydi ilə yazılır):
+
+```powershell
+$env:DATABASE_URL="TAM_LİNK"
+pnpm db:scenario:transfer
+```
+
+Əmr uyğun məhsulu özü seçir (`--sku=KOD` ilə öz məhsulunuzu da verə bilərsiniz), göndərən filiala vaxtına 10 gün qalmış böyük partiya əlavə edir, qəbul edən filialın stokunu isə təxminən 1 günlük satışa endirir və nəticəni ekrana yazır. Sonra: **Endirimlər → AI endirimlər → AI analizini işə sal** → həmin məhsulun təklifində "Transfer option" sətri görünməlidir → transferi yaradın, təsdiqləyin, göndərin və qəbul edin.
