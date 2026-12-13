@@ -537,6 +537,10 @@ const T = {
     'Записи аудита нельзя изменить или удалить (цепочка хешей).',
   ],
   // employees
+  'em.hq': ['Baş ofis', 'Head office', 'Головной офис'],
+  'em.viewTable': ['Cədvəl', 'Table', 'Таблица'],
+  'em.viewBranches': ['Filiallar üzrə', 'By branch', 'По филиалам'],
+  'em.noStaff': ['Bu filialda hələ işçi yoxdur', 'No employees in this branch yet', 'В этом филиале пока нет сотрудников'],
   'em.title': ['İşçilər', 'Employees', 'Сотрудники'],
   'em.new': ['Yeni işçi', 'New employee', 'Новый сотрудник'],
   'em.fullName': ['Ad, soyad', 'Full name', 'ФИО'],

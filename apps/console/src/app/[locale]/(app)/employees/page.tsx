@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { useData, useSession } from '@/components/session';
 import {
@@ -32,9 +32,28 @@ export default function Employees() {
   const [create, setCreate] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [temp, setTemp] = useState<any>(null);
+  const [branch, setBranch] = useState(''); // '' = all, 'hq' = head office (no branch), otherwise a branch id
+  const [view, setView] = useState<'table' | 'groups'>('table');
+  const counts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const u of data ?? []) m.set(u.branch_id ?? 'hq', (m.get(u.branch_id ?? 'hq') ?? 0) + 1);
+    return m;
+  }, [data]);
+  const shown = useMemo(
+    () => (data ?? []).filter((u) => !branch || (u.branch_id ?? 'hq') === branch),
+    [data, branch],
+  );
+  const groups = useMemo(() => {
+    const out: { id: string; name: string; users: any[] }[] = [
+      { id: 'hq', name: t('em.hq'), users: shown.filter((u) => !u.branch_id) },
+      ...(branches.data ?? []).map((b: any) => ({ id: b.id, name: b.name, users: shown.filter((u) => u.branch_id === b.id) })),
+    ];
+    return out.filter((g) => g.users.length > 0 || (!branch && g.id !== 'hq'));
+  }, [shown, branches.data, branch, t]);
+  const roleRank = (r: string) => (r === 'company_admin' ? 0 : r === 'branch_manager' ? 1 : 2);
   return (
     <>
-      <PageHead title={t('em.title')} sub={data ? `${data.length}` : undefined}>
+      <PageHead title={t('em.title')} sub={data ? `${shown.length}` : undefined}>
         <Can perm="user.manage">
           <button className="btn primary" onClick={() => setCreate(true)}>
             <Icon name="plus" size={16} /> {t('em.new')}
@@ -54,10 +73,73 @@ export default function Employees() {
             onChange={(e) => setQ(e.target.value)}
           />
         </form>
+        {data && (
+          <div className="row" style={{ marginBottom: 12, justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+            <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <button className={`chip-btn ${branch === '' ? 'on' : ''}`} onClick={() => setBranch('')}>
+                {t('x.allBranches')} ({data.length})
+              </button>
+              {counts.has('hq') && (
+                <button className={`chip-btn ${branch === 'hq' ? 'on' : ''}`} onClick={() => setBranch('hq')}>
+                  {t('em.hq')} ({counts.get('hq')})
+                </button>
+              )}
+              {(branches.data ?? []).map((b: any) => (
+                <button key={b.id} className={`chip-btn ${branch === b.id ? 'on' : ''}`} onClick={() => setBranch(b.id)}>
+                  {b.name} ({counts.get(b.id) ?? 0})
+                </button>
+              ))}
+            </div>
+            <div className="tabs">
+              <button className={view === 'table' ? 'on' : ''} onClick={() => setView('table')}>
+                {t('em.viewTable')}
+              </button>
+              <button className={view === 'groups' ? 'on' : ''} onClick={() => setView('groups')}>
+                {t('em.viewBranches')}
+              </button>
+            </div>
+          </div>
+        )}
         {error && <ErrorBox error={error} onRetry={reload} />}
         {loading && !data && <Loading />}
-        {data && data.length === 0 && <Empty />}
-        {data && data.length > 0 && (
+        {data && shown.length === 0 && <Empty />}
+        {data && shown.length > 0 && view === 'groups' && (
+          <div className="stack" style={{ gap: 16 }}>
+            {groups.map((g) => (
+              <div key={g.id}>
+                <div className="row" style={{ justifyContent: 'space-between', marginBottom: 6 }}>
+                  <b>
+                    {g.name} <span className="muted small">({g.users.length})</span>
+                  </b>
+                </div>
+                {g.users.length === 0 ? (
+                  <div className="muted small">{t('em.noStaff')}</div>
+                ) : (
+                  <div className="table-wrap">
+                    <table>
+                      <tbody>
+                        {[...g.users].sort((a, b) => roleRank(a.role) - roleRank(b.role) || a.full_name.localeCompare(b.full_name)).map((u) => (
+                          <tr key={u.id} className="click" onClick={() => setOpen(u.id)}>
+                            <td>
+                              <b>{u.full_name}</b>
+                              <div className="small faint">{u.email}</div>
+                            </td>
+                            <td>{t(`role.${u.role}` as TKey)}</td>
+                            <td className="small">{u.last_login_at ? formatDateTime(u.last_login_at) : '—'}</td>
+                            <td>
+                              <StatusBadge value={u.status} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {data && shown.length > 0 && view === 'table' && (
           <div className="table-wrap">
             <table>
               <thead>
@@ -73,7 +155,7 @@ export default function Employees() {
                 </tr>
               </thead>
               <tbody>
-                {data.map((u) => (
+                {shown.map((u) => (
                   <tr key={u.id} className="click" onClick={() => setOpen(u.id)}>
                     <td>
                       <b>{u.full_name}</b>
