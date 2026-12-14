@@ -73,19 +73,28 @@ export default function ImportPage() {
   };
   const [clearScope, setClearScope] = useState<'all' | 'sales'>('all');
   const [clearWord, setClearWord] = useState('');
+  const [clearRes, setClearRes] = useState<{ ok: boolean; text: string } | null>(null);
   const clearData = async () => {
     if (!(await confirmDialog({ title: t('im.clearConfirm'), danger: true }))) return;
     setBusy(true);
     setErr(null);
+    setClearRes(null);
     try {
-      await api('/import/clear-data', { body: { scope: clearScope, confirm: clearWord } });
+      const r = await api<{ scope: string; counts: Record<string, number> }>('/import/clear-data', {
+        body: { scope: clearScope, confirm: clearWord },
+      });
       setClearWord('');
       setPreview(null);
       setResult(null);
       jobs.reload();
+      const list = Object.entries(r.counts)
+        .filter(([, n]) => n > 0)
+        .map(([k, n]) => `${k}: ${n}`)
+        .join(', ');
+      setClearRes({ ok: true, text: `${t('im.clearDone')} ${list || '0'}` });
       toast(t('im.clearDone'));
     } catch (e) {
-      setErr(errorText(e));
+      setClearRes({ ok: false, text: errorText(e) });
     } finally {
       setBusy(false);
     }
@@ -244,6 +253,7 @@ export default function ImportPage() {
                 <Field label={t('im.clearType')}>
                   <input value={clearWord} onChange={(e) => setClearWord(e.target.value)} autoComplete="off" />
                 </Field>
+                {clearRes && <div className={`notice small ${clearRes.ok ? 'ok' : 'bad'}`}>{clearRes.text}</div>}
                 <button
                   className="btn"
                   style={{ color: 'var(--bad)' }}
