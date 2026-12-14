@@ -1920,3 +1920,5 @@ tfoot td {
 .login-mobile-brand{display:none;align-items:center;gap:10px;font-size:22px;font-weight:800}
 .login-mobile-brand b{color:var(--gold)}
 @media (max-width:900px){.login-mobile-brand{display:flex}}
+.ah-alif{position:absolute;left:50%;top:50%;height:min(62vh,560px);width:auto;transform:translate(-50%,-62%);fill:#38bdf8;stroke:#38bdf8;stroke-width:.5;stroke-linejoin:round;opacity:.13;pointer-events:none}
+@media (max-height:700px){.ah-alif{height:46vh}}

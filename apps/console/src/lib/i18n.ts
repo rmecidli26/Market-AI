@@ -73,9 +73,9 @@ const T = {
     'Умная платформа управления супермаркетом',
   ],
   'app.slogan': [
-    'Vaxtı çatan məhsulu itirmə: süni intellekt onu satışa çevirsin.',
-    'Don’t lose expiring stock: let AI turn it into sales.',
-    'Не теряйте товар с истекающим сроком: ИИ превратит его в продажи.',
+    'Hər gün bir az ağıllı, hər gün bir az qazanclı.',
+    'A little smarter every day, a little more profitable every day.',
+    'Каждый день чуть умнее, каждый день чуть прибыльнее.',
   ],
   // common
   'c.save': ['Yadda saxla', 'Save', 'Сохранить'],

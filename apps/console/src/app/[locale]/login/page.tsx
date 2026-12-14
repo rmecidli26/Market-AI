@@ -143,6 +143,9 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
   return (
     <div className="auth-wrap">
       <aside className="auth-hero">
+        <svg className="ah-alif" viewBox="0 0 10 82" aria-hidden>
+          <path d="M3.6 1L0 6.3L1.3 9.7C1.6 21 1.8 31 2.2 41C2.6 53 2.8 65 2 80.9C4.5 77 5.9 71 6.2 63C6.5 51 5.8 31 5 17.5L8.1 21.2L8.6 21.2L8 16.3Z" />
+        </svg>
         <div className="ah-brand">
           <Logo size={72} />
           <div className="ah-name">
