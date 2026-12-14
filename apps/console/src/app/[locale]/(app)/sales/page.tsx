@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Icon } from '@/components/icons';
-import { useSession } from '@/components/session';
+import { useData, useSession } from '@/components/session';
 import { Badge, Card, Field, Kpi, NoAccess, PageHead, toast } from '@/components/ui';
 import { api, errorText, fileToBase64 } from '@/lib/api';
 import { azn, formatDate, type TKey } from '@/lib/i18n';
@@ -26,13 +26,15 @@ const pct = (a: number, b: number) => (a ? ((b - a) / Math.abs(a)) * 100 : b ? 1
  * The page checks the file, uploads it, and shows how the numbers for that period changed.
  */
 export default function SalesUploadPage() {
-  const { t, can, href } = useSession();
+  const { t, can, href, me } = useSession();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<any>(null);
   const [before, setBefore] = useState<Period | null>(null);
   const [after, setAfter] = useState<Period | null>(null);
   const [result, setResult] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  const branches = useData<any[]>('/branches');
+  const [branchId, setBranchId] = useState('');
   const [err, setErr] = useState<string | null>(null);
   if (!can('integration.manage')) return <NoAccess />;
 
@@ -46,7 +48,7 @@ export default function SalesUploadPage() {
     try {
       const format = file.name.toLowerCase().endsWith('.xlsx') ? 'xlsx' : 'csv';
       const p = await api<any>('/import/preview', {
-        body: { fileName: file.name, format, kind: 'sales', content: await fileToBase64(file) },
+        body: { fileName: file.name, format, kind: 'sales', branchId: branchId || null, content: await fileToBase64(file) },
       });
       setPreview(p);
       if (p.summary) setBefore(await period(p.summary));
@@ -90,6 +92,18 @@ export default function SalesUploadPage() {
           </Card>
           <Card title={t('sl.step2')}>
             <div className="stack">
+              {me.scope !== 'branch' && (
+                <Field label={t('im.branch')} hint={t('im.branchHint')}>
+                  <select value={branchId} onChange={(e) => (setBranchId(e.target.value), reset())}>
+                    <option value="">{t('im.branchFile')}</option>
+                    {(branches.data ?? []).map((b: any) => (
+                      <option key={b.id} value={b.id}>
+                        {String(b.name).replace(/^DEMO\s+/, '')} ({b.code})
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
               <Field label={t('sl.file')}>
                 <input
                   type="file"

@@ -6,6 +6,7 @@ import { CatalogModule } from '../catalog/catalog.module';
 import { barcodeKind, CatalogService, type VariantInput } from '../catalog/catalog.service';
 import { CurrentUser, RequirePermissions, type AuthUser } from '../common/auth-user';
 import { Db, one, rows, type Tx } from '../common/db.service';
+import { clearCompanyData } from '../database/clear-data';
 import { parse, toQapik, todayBaku } from '../common/http';
 import { InventoryModule } from '../inventory/inventory.module';
 import { InventoryService } from '../inventory/inventory.service';
@@ -34,14 +35,26 @@ export class ImportService {
   }
 
   /** Validates every row against the database without changing anything. */
-  private async check(c: Tx, u: AuthUser, kind: ImportKind, input: Row[]): Promise<Checked[]> {
+  private async check(c: Tx, u: AuthUser, kind: ImportKind, input: Row[], forced?: { id: string; code: string }): Promise<Checked[]> {
     const branches = new Map((await rows(c, `SELECT id, code FROM branches WHERE deleted_at IS NULL`)).map((b) => [b.code, b.id]));
     const variantBy = async (r: Row) => {
       if (r.sku) return one(c, `SELECT id, full_name FROM product_variants WHERE sku = $1 AND deleted_at IS NULL`, [String(r.sku).trim()]);
       if (r.barcode) return one(c, `SELECT v.id, v.full_name FROM product_barcodes b JOIN product_variants v ON v.id = b.variant_id WHERE b.barcode = $1 AND v.deleted_at IS NULL`, [String(r.barcode).trim()]);
       return undefined;
     };
-    const required = TEMPLATES[kind].required;
+    // A branch chosen on the import page applies to the whole file; the branch_code column then becomes optional.
+    const required = TEMPLATES[kind].required.filter((k) => !(forced && k === 'branch_code'));
+    const branchOf = (r: Row): string | null => {
+      const rowCode = r.branch_code ? String(r.branch_code).trim().toUpperCase() : '';
+      if (forced) {
+        if (rowCode && rowCode !== forced.code) throw new Error(`branch_code ${rowCode} differs from the selected branch ${forced.code}`);
+        return forced.id;
+      }
+      if (!rowCode) return null;
+      const id = branches.get(rowCode);
+      if (!id) throw new Error(`Unknown branch_code ${r.branch_code}`);
+      return id;
+    };
     const out: Checked[] = [];
     const seen = new Set<string>();
     for (const [i, r] of input.entries()) {
@@ -87,9 +100,7 @@ export class ImportService {
           const exists = await one(c, `SELECT 1 FROM product_variants WHERE sku = $1`, [sku]);
           out.push({ line, data, action: exists ? 'update' : 'create' });
         } else if (kind === 'prices') {
-          const code = r.branch_code ? String(r.branch_code).trim().toUpperCase() : '';
-          const branchId = code ? branches.get(code) : null;
-          if (code && !branchId) throw new Error(`Unknown branch_code ${r.branch_code}`);
+          const branchId = branchOf(r);
           const v = await variantBy(r);
           if (!v) throw new Error(`Product not found (sku ${r.sku ?? '-'}, barcode ${r.barcode ?? '-'}). Import products first.`);
           const validFrom = toIsoDate(r.valid_from);
@@ -99,8 +110,8 @@ export class ImportService {
           if (!(price > 0)) throw new Error('price must be above 0');
           out.push({ line, action: 'insert', data: { variantId: v.id, product: v.full_name, branchId, validFrom, price } });
         } else {
-          const branchId = branches.get(String(r.branch_code).trim().toUpperCase());
-          if (!branchId) throw new Error(`Unknown branch_code ${r.branch_code}`);
+          const branchId = branchOf(r);
+          if (!branchId) throw new Error('branch_code is required (or choose a branch on the import page)');
           if (u.scope === 'branch' && branchId !== u.branchId) throw new Error('Not your branch');
           const v = await variantBy(r);
           if (!v) throw new Error(`Product not found (sku ${r.sku ?? '-'}, barcode ${r.barcode ?? '-'}). Import products first.`);
@@ -136,13 +147,20 @@ export class ImportService {
     return out;
   }
 
-  async preview(u: AuthUser, b: { fileName: string; format: 'xlsx' | 'csv' | 'sql'; kind: ImportKind; content: string }) {
+  async preview(u: AuthUser, b: { fileName: string; format: 'xlsx' | 'csv' | 'sql'; kind: ImportKind; content: string; branchId?: string | null }) {
     if (!u.permissions.has(PERM[b.kind])) throw new BadRequestException(`Importing ${b.kind} needs ${PERM[b.kind]}`);
     const buf = Buffer.from(b.content, 'base64');
     const { rows: input, errors: parseErrors } = await this.read(b.format, b.kind, buf);
     if (input.length > MAX_ROWS) throw new BadRequestException(`At most ${MAX_ROWS} rows per file`);
     return this.db.tx(u, async (c) => {
-      const checked = await this.check(c, u, b.kind, input);
+      let forced: { id: string; code: string } | undefined;
+      if (b.branchId && b.kind !== 'products') {
+        const br = await one(c, `SELECT id, code FROM branches WHERE id = $1 AND deleted_at IS NULL`, [b.branchId]);
+        if (!br) throw new BadRequestException('Unknown branch');
+        if (u.scope === 'branch' && br.id !== u.branchId) throw new BadRequestException('Not your branch');
+        forced = { id: br.id, code: String(br.code).toUpperCase() };
+      }
+      const checked = await this.check(c, u, b.kind, input, forced);
       const valid = checked.filter((x) => !x.error);
       const errors = [...parseErrors.map((message) => ({ line: 0, message })), ...checked.filter((x) => x.error).map((x) => ({ line: x.line, message: x.error }))];
       const actions = valid.reduce<Record<string, number>>((a, x) => ({ ...a, [x.action!]: (a[x.action!] ?? 0) + 1 }), {});
@@ -266,38 +284,7 @@ export class ImportService {
   clearData(u: AuthUser, scope: 'sales' | 'all') {
     if (!u.permissions.has('company.manage')) throw new BadRequestException('Deleting data needs company.manage');
     return this.db.tx(u, async (c) => {
-      const counts: Record<string, number> = {};
-      const del = async (table: string, where = 'TRUE') => {
-        const r = await c.query(`DELETE FROM ${table} WHERE company_id = $1 AND ${where}`, [u.companyId]);
-        counts[table] = r.rowCount ?? 0;
-      };
-      await c.query(`SELECT set_config('app.purging_batches', 'on', true)`);
-      if (scope === 'sales') {
-        await del('sales_history');
-      } else {
-        // Children first. Alerts only point at approvals, so the link is cleared, the alerts stay.
-        await c.query(`UPDATE security_alerts SET approval_id = NULL WHERE company_id = $1 AND approval_id IS NOT NULL`, [u.companyId]);
-        await del('approval_requests');
-        await del('campaign_items');
-        await del('discount_campaigns');
-        await del('discount_proposals');
-        await del('stock_transfer_requests');
-        await del('stock_movements');
-        await del('sales_history');
-        await del('branch_inventory');
-        await del('product_batches');
-        await del('price_history');
-        await del('cost_history');
-        await del('product_barcodes');
-        await del('product_variants');
-        await del('products');
-        await del('product_groups');
-        await del('ai_engine_configs', 'category_id IS NOT NULL');
-        await del('categories');
-        await del('brands');
-        await del('suppliers');
-        await del('import_jobs');
-      }
+      const counts = await clearCompanyData(c, u.companyId!, scope);
       await this.audit.record(c, { companyId: u.companyId, actorUserId: u.id, action: 'data.cleared', entityType: 'company', entityId: u.companyId, metadata: { scope, counts } });
       return { scope, counts };
     });
@@ -327,6 +314,7 @@ const PreviewSchema = z.object({
   format: z.enum(['xlsx', 'csv', 'sql']),
   kind: z.enum(KINDS),
   content: z.string().min(1).max(30_000_000),
+  branchId: z.string().uuid().nullish(),
 });
 
 @Controller('import')

@@ -10,7 +10,7 @@ import { formatDateTime, type TKey } from '@/lib/i18n';
 const KINDS = ['products', 'batches', 'sales', 'prices'] as const;
 
 export default function ImportPage() {
-  const { t, can } = useSession();
+  const { t, can, me } = useSession();
   const [kind, setKind] = useState<(typeof KINDS)[number]>('products');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<any>(null);
@@ -18,6 +18,8 @@ export default function ImportPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const jobs = useData<any[]>('/import/jobs');
+  const branches = useData<any[]>('/branches');
+  const [branchId, setBranchId] = useState('');
   const format = (f: File) =>
     f.name.toLowerCase().endsWith('.xlsx')
       ? 'xlsx'
@@ -36,6 +38,7 @@ export default function ImportPage() {
             fileName: file.name,
             format: format(file),
             kind,
+            branchId: branchId || null,
             content: await fileToBase64(file),
           },
         }),
@@ -54,7 +57,7 @@ export default function ImportPage() {
     setResult(null);
     try {
       const p: any = await api('/import/preview', {
-        body: { fileName: file.name, format: format(file), kind, content: await fileToBase64(file) },
+        body: { fileName: file.name, format: format(file), kind, branchId: branchId || null, content: await fileToBase64(file) },
       });
       if (p.invalid === 0 && p.valid > 0) {
         setPreview(null);
@@ -134,6 +137,18 @@ export default function ImportPage() {
               </Field>
               {kind === 'batches' && <div className="notice small">{t('im.stockNote')}</div>}
               {kind === 'prices' && <div className="notice small">{t('im.pricesNote')}</div>}
+              {kind !== 'products' && me.scope !== 'branch' && (
+                <Field label={t('im.branch')} hint={t('im.branchHint')}>
+                  <select value={branchId} onChange={(e) => (setBranchId(e.target.value), setPreview(null), setResult(null))}>
+                    <option value="">{t('im.branchFile')}</option>
+                    {(branches.data ?? []).map((b: any) => (
+                      <option key={b.id} value={b.id}>
+                        {String(b.name).replace(/^DEMO\s+/, '')} ({b.code})
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
               <Field label={t('im.file')}>
                 <input
                   type="file"

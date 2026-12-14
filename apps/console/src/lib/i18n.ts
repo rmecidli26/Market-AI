@@ -534,6 +534,13 @@ const T = {
     'Check (changes nothing)',
     'Проверить (ничего не меняет)',
   ],
+  'im.branch': ['Filial', 'Branch', 'Филиал'],
+  'im.branchFile': ['Faylda yazılan filial (branch_code sütunu)', 'Branch written in the file (branch_code column)', 'Филиал из файла (столбец branch_code)'],
+  'im.branchHint': [
+    'Filial seçsəniz, faylın bütün sətirləri həmin filiala yazılır və branch_code sütunu boş qala bilər. Faylda başqa filialın kodu yazılıbsa, o sətir xəta sayılır. Məhsul kataloqu bütün filiallar üçün ortaqdır.',
+    'If you pick a branch, every row of the file goes to that branch and the branch_code column may stay empty. A row that names a different branch is an error. The product catalog is shared by all branches.',
+    'Если выбрать филиал, все строки файла попадут в него, а столбец branch_code можно оставить пустым. Строка с другим филиалом считается ошибкой. Каталог товаров общий для всех филиалов.',
+  ],
   'im.saveNow': ['Yüklə və bazaya yaz', 'Upload and save to database', 'Загрузить и записать в базу'],
   'im.saved': [
     'Bazaya yazıldı. Dashboard və qrafiklər indi bu məlumata görə göstərilir.',

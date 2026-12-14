@@ -129,3 +129,20 @@ Yan menyuda iki ayrı bölmə var (altbaşlıq yoxdur):
 - **Qiymət artımı:** son 30 gündə gələn məhsulların satış qiyməti maya + faiz olur. Faiz və «minimum qalan gün» (standart 60) yazılıb saxlanır (miqrasiya 0022). Qiymət məhsula aiddir, ona görə məhsulun bir partiyasının belə vaxtına 60 gün və ya az qalıbsa qiyməti artırılmır. AI hər məhsul üçün qərar verir: yeni qiymətlə ehtiyat son tarixə qədər satılacaqmı (tələb elastikliyi -2 ilə). «Artır» olanlar əvvəldən seçilir, siz dəyişə bilərsiniz. «Tətbiq et» təsdiq soruşur, qiyməti və qiymət tarixçəsini (`manual`) yazır, audit jurnalına düşür.
 
 Bütün silmə əməliyyatlarında (məhsul, təqvim günü, vaxtı keçmiş partiyalar, vaxtı keçmişləri stokdan çıxarmaq, məlumatları silmək) Bəli / Xeyr dialoqu çıxır. Parametrləri saxlayanda da təsdiq soruşulur.
+
+## Əmrlə silmək (`pnpm db:clear`)
+
+Konsoldakı «Məlumatları sil» düyməsi işləmirsə və ya yeni versiya hələ deploy olunmayıbsa, eyni silmə əmrlə də edilir (PowerShell, `DATABASE_URL` seçilmiş bazanı göstərir):
+
+```powershell
+$env:DATABASE_URL="TAM_LİNK"
+pnpm db:clear               # yalnız göstərir: nə silinəcək (heç nə dəyişmir)
+pnpm db:clear --yes         # hamısını silir: məhsul, stok, satış, qiymət, AI təklifləri
+pnpm db:clear --yes --sales-only   # yalnız satış tarixçəsi
+```
+
+Əmr əvvəl hansı bazaya və hansı şirkətə toxunacağını, sətir saylarını yazır (`Now: …`), `--yes` ilə silir və `After: …` sətirləri ilə nəticəni göstərir. Standart olaraq DEMO şirkəti seçir, başqası üçün `--company=KOD`. İstifadəçilər, filiallar və audit jurnalı qalır. Geri qaytarmaq olmur.
+
+## Hansı filiala yazılır
+
+Partiyalar, satışlar və qiymətlər filiala aiddir. Import və Satış yüklə səhifələrində **Filial** seçimi var: konkret filial seçsəniz, faylın bütün sətirləri həmin filiala yazılır və `branch_code` sütunu boş qala bilər. Faylda başqa filialın kodu yazılıbsa, o sətir xəta sayılır. Seçim «Faylda yazılan filial» olarsa, hər sətir öz `branch_code` sütununa görə gedir (kod yoxdursa sətir xəta olur; yalnız qiymət importunda boş kod bütün filiallar üçün qiymət deməkdir). Məhsul kataloqu bütün filiallar üçün ortaqdır, ona görə orada filial seçimi yoxdur. Filial hesabı ilə girən istifadəçi yalnız öz filialına yükləyə bilər.
