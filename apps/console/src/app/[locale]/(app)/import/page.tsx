@@ -4,6 +4,7 @@ import { Icon } from '@/components/icons';
 import { useData, useSession } from '@/components/session';
 import { Badge, Card, Empty, Field, PageHead, StatusBadge, toast } from '@/components/ui';
 import { api, errorText, fileToBase64 } from '@/lib/api';
+import { confirmDialog } from '@/lib/confirm';
 import { formatDateTime, type TKey } from '@/lib/i18n';
 
 const KINDS = ['products', 'batches', 'sales', 'prices'] as const;
@@ -73,6 +74,7 @@ export default function ImportPage() {
   const [clearScope, setClearScope] = useState<'all' | 'sales'>('all');
   const [clearWord, setClearWord] = useState('');
   const clearData = async () => {
+    if (!(await confirmDialog({ title: t('im.clearConfirm'), danger: true }))) return;
     setBusy(true);
     setErr(null);
     try {

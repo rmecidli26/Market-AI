@@ -21,6 +21,7 @@ import {
   Urgency,
 } from '@/components/ui';
 import { api, errorText } from '@/lib/api';
+import { confirmDialog } from '@/lib/confirm';
 import { azn, formatDate, formatDateTime, type TKey } from '@/lib/i18n';
 
 const urg = (d: number) =>
@@ -60,6 +61,7 @@ export default function ProductCard({ params }: { params: Promise<{ id: string }
       ? ((Number(v.selling_price) - Number(v.cost_price)) / Number(v.selling_price)) * 100
       : 0;
   const remove = async () => {
+    if (!(await confirmDialog({ title: t('p.deleteConfirm', { name: String(v.full_name).replace(/^DEMO\s+/, '') }), danger: true }))) return;
     try {
       await api(`/catalog/variants/${id}`, { method: 'DELETE' });
       window.location.href = href('/products');

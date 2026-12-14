@@ -6,6 +6,7 @@ import { formatDateTime, LOCALES, type TKey } from '@/lib/i18n';
 import { Icon, Logo } from './icons';
 import { useSession } from './session';
 import { Toaster } from './ui';
+import { ConfirmHost } from './confirm-host';
 import { Motion } from './motion';
 
 interface Leaf {
@@ -155,6 +156,18 @@ export function Shell({ children }: { children: ReactNode }) {
       ],
     },
     {
+      key: 'limits',
+      label: 'nav.limits',
+      icon: 'percent',
+      items: [{ path: '/discount-limits', label: 'nav.limits', perm: ['discount.view'] }],
+    },
+    {
+      key: 'markup',
+      label: 'nav.markup',
+      icon: 'trend',
+      items: [{ path: '/markup', label: 'nav.markup', perm: ['discount.view'] }],
+    },
+    {
       key: 'transfers',
       label: 'nav.transfersGroup',
       icon: 'swap',
@@ -263,6 +276,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </main>
       <Toaster />
       <Motion />
+      <ConfirmHost />
     </div>
   );
 }

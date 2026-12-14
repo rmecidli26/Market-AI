@@ -6,6 +6,7 @@ import { useData, useSession } from '@/components/session';
 import { ReceiveForm } from '@/components/stock-forms';
 import { BranchSelect, Can, Card, Empty, ErrorBox, Loading, PageHead, toast } from '@/components/ui';
 import { api, errorText } from '@/lib/api';
+import { confirmDialog } from '@/lib/confirm';
 import { formatDateTime, type TKey } from '@/lib/i18n';
 
 export default function Inventory() {
@@ -39,7 +40,7 @@ export default function Inventory() {
   const blockAll = async () => {
     const n = expiredLeft.length;
     const u = expiredLeft.reduce((sum, b) => sum + Number(b.quantity_on_hand), 0);
-    if (!n || !window.confirm(t('i.blockAllConfirm', { n, u }))) return;
+    if (!n || !(await confirmDialog({ title: t('i.blockAllConfirm', { n, u }), danger: true }))) return;
     setBusy(true);
     try {
       const r = await api('/inventory/expired/write-off', { body: branch ? { branchId: branch } : {} });

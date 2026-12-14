@@ -7,6 +7,7 @@ import { Book, buildPages, PrintSheets, type JItem } from '@/components/journal'
 import { useData, useSession } from '@/components/session';
 import { BranchSelect, Card, ErrorBox, Loading, NoAccess, PageHead, toast } from '@/components/ui';
 import { api, errorText } from '@/lib/api';
+import { confirmDialog } from '@/lib/confirm';
 import { formatDate } from '@/lib/i18n';
 import { downloadElementsAsPdf } from '@/lib/pdf';
 
@@ -151,7 +152,7 @@ export default function Journal() {
     }
   };
   const removeEvent = async (e: CalEvent) => {
-    if (!window.confirm(t('j.cal.confirmDel', { name: e.name }))) return;
+    if (!(await confirmDialog({ title: t('j.cal.confirmDel', { name: e.name }), danger: true }))) return;
     try {
       await api(`/ai/events/${e.id}`, { method: 'DELETE' });
       if (eventId === e.id) setEventId(null);

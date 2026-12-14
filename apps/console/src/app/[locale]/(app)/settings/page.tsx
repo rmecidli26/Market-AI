@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useData, useSession } from '@/components/session';
 import { Badge, Card, Field, PageHead, toast } from '@/components/ui';
 import { api, errorText } from '@/lib/api';
+import { confirmDialog } from '@/lib/confirm';
 import { LOCALES, type TKey } from '@/lib/i18n';
 import { THEMES, type Theme } from '@/lib/themes';
 import { Avatar, useAvatar } from '@/components/shell';
@@ -159,15 +160,11 @@ function CompanySettings() {
         removalHardPct: data.removal_hard_pct,
         removalHardValue: (Number(data.removal_hard_value) / 100).toFixed(2),
         defaultTheme: data.default_theme,
-        categories: data.categories.map((c: any) => ({
-          id: c.id,
-          name: c.name,
-          maxDiscountPct: c.max_discount_pct,
-        })),
       });
   }, [data]);
   if (!data || !f) return null;
   const save = async () => {
+    if (!(await confirmDialog({ title: t('st.confirmSave') }))) return;
     try {
       await api('/settings', {
         method: 'PUT',
@@ -177,10 +174,6 @@ function CompanySettings() {
           removalHardPct: Number(f.removalHardPct),
           removalHardValue: Math.round(Number(String(f.removalHardValue).replace(',', '.')) * 100),
           defaultTheme: f.defaultTheme,
-          categories: f.categories.map((c: any) => ({
-            id: c.id,
-            maxDiscountPct: Number(c.maxDiscountPct),
-          })),
         },
       });
       toast(t('c.saved'));
@@ -238,27 +231,6 @@ function CompanySettings() {
                 ))}
               </select>
             </Field>
-          </div>
-          <h3>{t('st.categories')}</h3>
-          <div className="form-grid">
-            {f.categories.map((c: any, i: number) => (
-              <Field key={c.id} label={c.name}>
-                <input
-                  type="number"
-                  min="0"
-                  max="90"
-                  value={c.maxDiscountPct}
-                  onChange={(e) =>
-                    setF({
-                      ...f,
-                      categories: f.categories.map((x: any, j: number) =>
-                        j === i ? { ...x, maxDiscountPct: e.target.value } : x,
-                      ),
-                    })
-                  }
-                />
-              </Field>
-            ))}
           </div>
           {can('ai.configure') && (
             <div>

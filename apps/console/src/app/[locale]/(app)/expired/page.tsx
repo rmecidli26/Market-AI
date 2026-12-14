@@ -4,6 +4,7 @@ import { Icon } from '@/components/icons';
 import { useData, useSession } from '@/components/session';
 import { BranchSelect, Card, Empty, ErrorBox, Loading, PageHead, toast } from '@/components/ui';
 import { api, errorText } from '@/lib/api';
+import { confirmDialog } from '@/lib/confirm';
 import { azn, formatDate, type TKey } from '@/lib/i18n';
 
 /** Every batch whose expiry date has passed, per branch or for all branches. Admins can delete them for good. */
@@ -46,7 +47,7 @@ export default function ExpiredPage() {
   const purge = async (ids: string[]) => {
     if (!ids.length) return;
     const u = rows.filter((b) => ids.includes(b.id)).reduce((s, b) => s + Number(b.quantity_on_hand), 0);
-    if (!window.confirm(t('x.confirm', { n: ids.length, u }))) return;
+    if (!(await confirmDialog({ title: t('x.confirm', { n: ids.length, u }), danger: true }))) return;
     setBusy(true);
     try {
       const r = await api('/inventory/expired/purge', { body: { ids } });

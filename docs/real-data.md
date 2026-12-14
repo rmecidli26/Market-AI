@@ -120,3 +120,12 @@ Linki olmayan məhsullarda çəkilmiş ikon göstərilir. Başqa brendin şəkli
 ## Şəkli olmayan məhsullar üçün real foto (avtomatik)
 
 Məhsulun öz şəkli (`image_url`) yoxdursa, konsol adından növünü tanıyır (süd, yumurta, çörək, lavaş, pendir, yağ, çay, makaron, meyvə-tərəvəz, ət, toyuq və s.) və həmin növün real fotosunu göstərir. Foto Vikipediyanın əsas şəklidir, API linki bir dəfə tapıb gündəlik yaddaşında saxlayır (`GET /catalog/photo-links`). Heç bir şəkil fayl kimi saxlanmır. Bu şəkil növü göstərir, dəqiq brend qabını yox. Dəqiq qab üçün məhsula öz linkini qoyun. Brend qablı içkilər, konservlər və yarımfabrikatlar üçün foto tapılmır, çəkilmiş ikon qalır. Server internetə çıxa bilmirsə, ikonlar qalır. Qaydalar `apps/console/src/lib/product-photos.ts` faylındadır.
+
+## Endirim limitləri və qiymət artımı (ayrı səhifələr)
+
+Yan menyuda iki ayrı bölmə var (altbaşlıq yoxdur):
+
+- **Endirim limitləri:** hər kateqoriya üçün AI-nin təklif edə biləcəyi ən yüksək endirim faizi (əvvəl Parametrlərdə idi). «AI-nin təklifləri» düyməsi faizləri kateqoriyanın orta saxlanma müddətinə və marjasına görə xanalara yazır (heç nə saxlanmır), «Geri» son dəyişikliyi qaytarır, «Ləğv et» hamısını saxlanmış vəziyyətə qaytarır. «Saxla» əvvəl bütün dəyişikliyi siyahı ilə təsdiq soruşur, sonra yazır. Limitdən yuxarı olan **açıq** AI təklifləri yeni limitə endirilir (qiymət yenidən hesablanır). Artıq təsdiqlənib işləyən endirimlərə toxunulmur, sayı göstərilir.
+- **Qiymət artımı:** son 30 gündə gələn məhsulların satış qiyməti maya + faiz olur. Faiz və «minimum qalan gün» (standart 60) yazılıb saxlanır (miqrasiya 0022). Qiymət məhsula aiddir, ona görə məhsulun bir partiyasının belə vaxtına 60 gün və ya az qalıbsa qiyməti artırılmır. AI hər məhsul üçün qərar verir: yeni qiymətlə ehtiyat son tarixə qədər satılacaqmı (tələb elastikliyi -2 ilə). «Artır» olanlar əvvəldən seçilir, siz dəyişə bilərsiniz. «Tətbiq et» təsdiq soruşur, qiyməti və qiymət tarixçəsini (`manual`) yazır, audit jurnalına düşür.
+
+Bütün silmə əməliyyatlarında (məhsul, təqvim günü, vaxtı keçmiş partiyalar, vaxtı keçmişləri stokdan çıxarmaq, məlumatları silmək) Bəli / Xeyr dialoqu çıxır. Parametrləri saxlayanda da təsdiq soruşulur.
