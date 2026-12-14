@@ -152,6 +152,13 @@ export class ImportService {
     const buf = Buffer.from(b.content, 'base64');
     const { rows: input, errors: parseErrors } = await this.read(b.format, b.kind, buf);
     if (input.length > MAX_ROWS) throw new BadRequestException(`At most ${MAX_ROWS} rows per file`);
+    // A wrong kind is the most common mistake: say which kind the file looks like instead of thousands of "Missing" lines.
+    const SIGN: Record<ImportKind, [string, string]> = { products: ['group_code', 'Məhsullar'], batches: ['lot_number', 'Partiyalar'], sales: ['sold_on', 'Satışlar'], prices: ['valid_from', 'Qiymət tarixçəsi'] };
+    const cols = new Set(Object.keys(input[0] ?? {}));
+    if (cols.size && !cols.has(SIGN[b.kind][0])) {
+      const looks = (Object.keys(SIGN) as ImportKind[]).find((k) => cols.has(SIGN[k][0]));
+      if (looks) throw new BadRequestException(`Bu fayl «${SIGN[looks][1]}» faylına oxşayır (${SIGN[looks][0]} sütunu var), amma «${SIGN[b.kind][1]}» növü seçilib. Yuxarıdan düzgün növü seçin. / This file looks like a ${looks} file but "${b.kind}" is selected.`);
+    }
     return this.db.tx(u, async (c) => {
       let forced: { id: string; code: string } | undefined;
       if (b.branchId && b.kind !== 'products') {
