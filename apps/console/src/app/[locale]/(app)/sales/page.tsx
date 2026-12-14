@@ -64,6 +64,11 @@ export default function SalesUploadPage() {
       setResult(await api(`/import/jobs/${preview.jobId}/commit`, { body: {} }));
       setAfter(await period(preview.summary));
       toast(t('c.done'));
+      try {
+        await api('/ai/run', { body: {} }); // the AI analysis follows the new sales by itself
+      } catch {
+        /* not allowed to run the AI: the Discounts page has its own button */
+      }
     } catch (e) {
       setErr(errorText(e));
     } finally {

@@ -84,6 +84,13 @@ export function Shell({ children }: { children: ReactNode }) {
   const { me, t, can, href } = useSession();
   const path = usePathname();
   const [pending, setPending] = useState(0);
+  const [accessPending, setAccessPending] = useState(0);
+  useEffect(() => {
+    if (!me.permissions.includes('user.manage')) return;
+    api<any[]>('/access-requests?status=pending')
+      .then((r) => setAccessPending(r.length))
+      .catch(() => undefined);
+  }, [me, path]);
   useEffect(() => {
     if (
       !me.permissions.some((p) =>
@@ -185,6 +192,12 @@ export function Shell({ children }: { children: ReactNode }) {
           count: pending,
         },
       ],
+    },
+    {
+      key: 'access',
+      label: 'nav.access',
+      icon: 'check',
+      items: [{ path: '/access', label: 'nav.access', count: accessPending }],
     },
     {
       key: 'security',
@@ -359,6 +372,7 @@ function Topbar() {
     ['nav.journal', '/journal'],
     ['nav.transfers', '/transfers'],
     ['nav.approvals', '/approvals'],
+    ['nav.access', '/access'],
     ['nav.security', '/security'],
     ['nav.analytics', '/analytics'],
     ['nav.reports', '/analytics'],
@@ -473,9 +487,6 @@ function Topbar() {
             </a>
             <a href={href('/settings#theme')}>
               <Icon name="image" /> {t('st.theme')}
-            </a>
-            <a href={`/${locale}/deals`} target="_blank" rel="noreferrer">
-              <Icon name="globe" /> {t('nav.deals')}
             </a>
             <div className="langs">
               {LOCALES.map((l) => (

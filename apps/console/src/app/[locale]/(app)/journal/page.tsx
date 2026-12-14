@@ -6,13 +6,22 @@ import { autoCover, COVER_KEYS, COVER_SWATCH, designCover, EVENT_THEMES, type Co
 import { Book, buildPages, PrintSheets, type JItem } from '@/components/journal';
 import { useData, useSession } from '@/components/session';
 import { BranchSelect, Card, ErrorBox, Loading, NoAccess, PageHead, toast } from '@/components/ui';
-import { api, errorText } from '@/lib/api';
+import { api, ApiError, errorText } from '@/lib/api';
 import { confirmDialog } from '@/lib/confirm';
 import { formatDate } from '@/lib/i18n';
 import { downloadElementsAsPdf } from '@/lib/pdf';
 
-/** Journal opens by itself once this many products are on offer (fewer: it can still be made on request). */
-const MIN_ITEMS = 30;
+/** How many products today's journal holds (the admin can change it below the journal). */
+const SIZES = [18, 27, 36, 45, 54, 72];
+type Band = 'critical' | 'high' | 'medium' | 'low';
+interface DaySummary {
+  target: number;
+  total: number;
+  picked: Record<Band, number>;
+  available: Record<Band, number>;
+  fromAi: number;
+  fromDefault: number;
+}
 const PHOTO_KEY = 'market-ai.journal.photo';
 const COVER_KEY = 'market-ai.journal.cover';
 /** Days people often ask for; the date is the next one coming. */
@@ -42,8 +51,7 @@ const nextDate = (today: string, m: number, d: number) => {
 export default function Journal() {
   const { t, can, me, locale } = useSession();
   const [branch, setBranch] = useState('');
-  const [onlyApproved, setOnlyApproved] = useState(false);
-  const [force, setForce] = useState(false);
+  const [size, setSize] = useState(36);
   const [running, setRunning] = useState(false);
   const [making, setMaking] = useState(false);
   const [coverChoice, setCoverChoice] = useState<CoverChoice | 'photo'>('auto');
@@ -100,8 +108,7 @@ export default function Journal() {
   };
   const branches = useData<any[]>('/branches');
   const q = branch ? `&branchId=${branch}` : '';
-  const proposed = useData<JItem[]>(can('discount.view') ? `/ai/proposals?status=proposed${q}` : null, [branch]);
-  const approved = useData<JItem[]>(can('discount.view') ? `/ai/proposals?status=approved${q}` : null, [branch]);
+  const day = useData<{ items: JItem[]; summary: DaySummary }>(can('discount.view') ? `/ai/journal?size=${size}${q}` : null, [branch, size]);
   const holiday = useData<{ holiday: { name: string; phase: 'before' | 'during'; daysTo: number } | null }>(can('discount.view') ? '/ai/holiday' : null);
   const events = useData<CalEvent[]>(can('discount.view') ? '/ai/events' : null);
   const activeEvent = events.data?.find((e) => e.id === eventId) ?? null;
@@ -110,10 +117,12 @@ export default function Journal() {
     [activeEvent?.date, branch],
   );
   const previewData = activeEvent && preview.data?.date === activeEvent.date ? preview.data : null;
-  const dayItems = useMemoItems(proposed.data, approved.data, onlyApproved);
-  const eventItems = useMemoItems(previewData?.items ?? null, null, false);
+  const dayItems = useMemo(() => day.data?.items ?? [], [day.data]);
+  const eventItems = useMemoItems(previewData?.items ?? null);
   const items = activeEvent ? eventItems : dayItems;
-  const ready = activeEvent ? items.length > 0 : items.length >= MIN_ITEMS || force;
+  const ready = items.length > 0;
+  const canExport = can('journal.export');
+  const isAdmin = can('user.manage');
   const hol = holiday.data?.holiday ?? null;
   const designed = activeEvent ? activeEvent.theme ? { cover: activeEvent.theme as CoverKey, hue: designCover(activeEvent.name).hue } : designCover(activeEvent.name) : null;
   const autoKind: CoverKey = designed?.cover ?? autoCover(new Date(), hol?.name);
@@ -131,15 +140,14 @@ export default function Journal() {
     sub: activeEvent ? t('j.cv.eventSub', { name: activeEvent.name }) : null,
     store: branch ? (branches.data?.find((b) => b.id === branch)?.name ?? '') : (me.branchName ?? me.companyName ?? 'Market AI'),
     date: activeEvent ? formatDate(activeEvent.date) : formatDate(new Date()),
-    count: items.length,
     holiday: activeEvent ? activeEvent.name : (hol?.name ?? null),
   };
   const pages = useMemo(() => buildPages(items), [items]);
   if (!can('discount.view')) return <NoAccess />;
   const loading = activeEvent
     ? preview.loading || !previewData
-    : (proposed.loading && !proposed.data) || (approved.loading && !approved.data);
-  const error = activeEvent ? preview.error : proposed.error || approved.error;
+    : day.loading && !day.data;
+  const error = activeEvent ? preview.error : day.error;
 
   const addEvent = async (date: string, name: string) => {
     try {
@@ -167,8 +175,7 @@ export default function Journal() {
     try {
       const r = await api('/ai/run', { body: branch ? { branchId: branch } : {} });
       toast(t('a.ran', { a: r.analysed, p: r.proposed, m: r.monitored }) + (r.failed ? ` · ${r.failed} ⚠ ${r.firstError ?? ''}` : ''), !!r.failed);
-      proposed.reload();
-      approved.reload();
+      day.reload();
     } catch (e) {
       toast(errorText(e), true);
     } finally {
@@ -176,7 +183,25 @@ export default function Journal() {
     }
   };
 
+  /** Journal printing and download need the permission; the use is written to the audit log. */
+  const logExport = (kind: 'print' | 'pdf') => {
+    api('/ai/journal/export', { body: { branchId: branch || null, count: items.length, kind } }).catch(() => undefined);
+  };
+  const askAccess = async () => {
+    if (!(await confirmDialog({ title: t('j.ask.confirm') }))) return;
+    try {
+      await api('/access-requests', { body: { permission: 'journal.export' } });
+      toast(t('j.ask.sent'));
+    } catch (e) {
+      toast(e instanceof ApiError && e.status === 409 ? t('j.ask.already') : errorText(e), true);
+    }
+  };
+  const doPrint = () => {
+    logExport('print');
+    window.print();
+  };
   const download = async () => {
+    logExport('pdf');
     setMaking(true);
     try {
       const sheets = Array.from(document.querySelectorAll<HTMLElement>('.journal-print-root .jsheet'));
@@ -200,9 +225,14 @@ export default function Journal() {
             {running ? <span className="spin" /> : <Icon name="brain" size={16} />} {t('j.runAi')}
           </button>
         )}
-        {ready && items.length > 0 && (
+        {ready && items.length > 0 && !canExport && (
+          <button className="btn" onClick={askAccess}>
+            <Icon name="shield" size={16} /> {t('j.ask.btn')}
+          </button>
+        )}
+        {ready && items.length > 0 && canExport && (
           <>
-            <button className="btn" onClick={() => window.print()}>
+            <button className="btn" onClick={doPrint}>
               <Icon name="list" size={16} /> {t('j.print')}
             </button>
             <button className="btn primary" onClick={download} disabled={making}>
@@ -283,41 +313,27 @@ export default function Journal() {
         </div>
       </Card>
 
-      {error && <ErrorBox error={error} onRetry={() => (activeEvent ? preview.reload() : (proposed.reload(), approved.reload()))} />}
+      {error && <ErrorBox error={error} onRetry={() => (activeEvent ? preview.reload() : day.reload())} />}
       {loading && <Loading />}
       {!activeEvent && hol && (
         <div className="notice ok" style={{ marginBottom: 12 }}>
           🎉 {hol.phase === 'during' ? t('j.holidayDuring', { name: hol.name }) : t('j.holidayBefore', { name: hol.name, d: hol.daysTo })}
         </div>
       )}
-      {!activeEvent && (
-        <label className="row small" style={{ marginBottom: 12, gap: 8, cursor: 'pointer' }}>
-          <input type="checkbox" checked={onlyApproved} onChange={(e) => setOnlyApproved(e.target.checked)} style={{ width: 'auto' }} />
-          {t('j.onlyApproved')}
-        </label>
-      )}
-      {!activeEvent && !loading && !ready && (
-        <Card title={t('j.notReadyTitle', { n: items.length, min: MIN_ITEMS })}>
-          <div className="bar" style={{ marginBottom: 12 }}>
-            <span style={{ width: `${Math.min(100, (items.length / MIN_ITEMS) * 100)}%` }} />
-          </div>
-          <p className="muted" style={{ marginTop: 0 }}>{t('j.notReady', { min: MIN_ITEMS })}</p>
-          <div className="row">
-            <button className="btn" onClick={run} disabled={running}>
-              <Icon name="brain" size={16} /> {t('j.runAi')}
-            </button>
-            {items.length > 0 && (
-              <button className="btn primary" onClick={() => setForce(true)}>
-                {t('j.force')}
+      {!loading && items.length === 0 && (
+        <div className="empty">
+          {activeEvent ? t('j.cal.empty') : t('j.empty')}
+          {!activeEvent && (
+            <div style={{ marginTop: 10 }}>
+              <button className="btn" onClick={run} disabled={running}>
+                <Icon name="brain" size={16} /> {t('j.runAi')}
               </button>
-            )}
-          </div>
-        </Card>
+            </div>
+          )}
+        </div>
       )}
-      {!loading && (activeEvent || ready) && items.length === 0 && <div className="empty">{activeEvent ? t('j.cal.empty') : t('j.empty')}</div>}
       {!loading && ready && items.length > 0 && (
         <>
-          <div className="notice ok small" style={{ marginBottom: 8 }}>{t('j.ready', { n: items.length })}</div>
           <div className="cover-picker">
             <span>{t('j.cover')}:</span>
             <button className={coverChoice === 'auto' ? 'on' : ''} onClick={() => pickCover('auto')}>
@@ -352,24 +368,60 @@ export default function Journal() {
           </div>
           <Book pages={pages} meta={meta} />
           <div className="chart-note" style={{ textAlign: 'center' }}>{t('j.pdfHint')}</div>
-          <PrintSheets pages={pages} meta={meta} />
+          {canExport && <PrintSheets pages={pages} meta={meta} />}
+          {isAdmin && (
+            <Card title={t('j.admin.title')}>
+              <div className="row" style={{ gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
+                <div>
+                  <div className="muted small">{t('j.admin.total')}</div>
+                  <div style={{ fontSize: 28, fontWeight: 700 }}>{items.length}</div>
+                </div>
+                {!activeEvent && day.data && (
+                  <>
+                    {(['critical', 'high', 'medium', 'low'] as Band[]).map((b) => (
+                      <div key={b}>
+                        <div className="muted small">{t(`j.admin.${b}` as any)}</div>
+                        <div style={{ fontWeight: 600 }}>
+                          {day.data!.summary.picked[b]} <span className="muted small">/ {day.data!.summary.available[b]}</span>
+                        </div>
+                      </div>
+                    ))}
+                    <label className="field" style={{ marginLeft: 'auto' }}>
+                      <span className="muted small">{t('j.admin.size')}</span>
+                      <select value={size} onChange={(e) => setSize(Number(e.target.value))}>
+                        {SIZES.map((n) => (
+                          <option key={n} value={n}>
+                            {n}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </>
+                )}
+              </div>
+              {!activeEvent && day.data && (
+                <p className="muted small" style={{ marginBottom: 0 }}>
+                  {t('j.admin.note', { ai: day.data.summary.fromAi, def: day.data.summary.fromDefault })}
+                </p>
+              )}
+            </Card>
+          )}
         </>
       )}
     </>
   );
 }
 
-/** Pending and approved offers that are still sellable, one per product (the deepest discount), grouped by category. */
-function useMemoItems(proposed: JItem[] | null, approved: JItem[] | null, onlyApproved: boolean): JItem[] {
+/** Forecast offers of a special day: one per product (the deepest discount), grouped by category. */
+function useMemoItems(list: JItem[] | null): JItem[] {
   return useMemo(() => {
-    const all = [...(onlyApproved ? [] : (proposed ?? [])), ...(approved ?? [])].filter((p) => p.days_left > 0 && p.discount_pct > 0);
     const best = new Map<string, JItem>();
-    for (const p of all) {
+    for (const p of (list ?? []).filter((x) => x.days_left > 0 && x.discount_pct > 0)) {
       const cur = best.get(p.variant_id);
       if (!cur || p.discount_pct > cur.discount_pct) best.set(p.variant_id, p);
     }
     return [...best.values()].sort(
       (a, b) => String(a.group_name ?? '').localeCompare(String(b.group_name ?? '')) || b.discount_pct - a.discount_pct,
     );
-  }, [proposed, approved, onlyApproved]);
+  }, [list]);
 }

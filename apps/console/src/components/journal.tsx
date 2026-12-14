@@ -27,7 +27,6 @@ export interface JItem {
 export interface JMeta {
   store: string;
   date: string;
-  count: number;
   holiday?: string | null;
   cover?: CoverKey;
   hero?: CoverHero | null;
@@ -105,7 +104,6 @@ export function JPage({ data, meta }: { data: JPageData; meta: JMeta }) {
         <div className="jcoversub">{meta.sub ?? (own ? t(`j.cv.${kind}.sub` as any) : t('j.coverSub'))}</div>
         <div className="jchips">
           <span>{meta.date}</span>
-          <span>{t('j.products', { n: meta.count })}</span>
           {meta.holiday && <span>🎉 {meta.holiday}</span>}
         </div>
         {kind === 'portrait' && meta.hero && <PortraitHero hero={meta.hero} />}

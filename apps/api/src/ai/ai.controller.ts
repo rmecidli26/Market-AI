@@ -26,6 +26,21 @@ export class AiController {
     return { holiday: holidayOn(todayBaku()) };
   }
 
+  /** Today's journal: 80% critical, 15% high, 5% medium/low products (see AiService.journal). */
+  @Get('journal')
+  @RequirePermissions('discount.view')
+  journal(@CurrentUser() u: AuthUser, @Query() q: { branchId?: string; size?: string }) {
+    return this.ai.journal(u, q);
+  }
+
+  @Post('journal/export')
+  @HttpCode(200)
+  @RequirePermissions('journal.export')
+  journalExport(@CurrentUser() u: AuthUser, @Body() body: unknown) {
+    const b = parse(z.object({ branchId: z.string().uuid().nullish(), count: z.number().int().min(0).max(1000), kind: z.enum(['print', 'pdf']) }), body);
+    return this.ai.journalExported(u, b);
+  }
+
   /** Forecast journal for a future day: stock close to expiry on that day with the discount advised then. */
   @Get('preview')
   @RequirePermissions('discount.view')

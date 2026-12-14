@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Injectable, Module, NotFoundException, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { AuditService } from '../audit/audit.service';
@@ -290,6 +290,18 @@ export class ImportService {
     });
   }
 
+  /** Throws away an upload that was checked but never confirmed ("Gözləyir"). Confirmed imports stay as history. */
+  async discard(u: AuthUser, jobId: string) {
+    return this.db.tx(u, async (c) => {
+      const job = await one(c, `SELECT id, status, file_name FROM import_jobs WHERE id = $1 FOR UPDATE`, [jobId]);
+      if (!job) throw new NotFoundException();
+      if (job.status !== 'previewed') throw new BadRequestException(`Import is ${job.status}`);
+      await c.query(`DELETE FROM import_jobs WHERE id = $1`, [jobId]);
+      await this.audit.record(c, { companyId: u.companyId, actorUserId: u.id, action: 'import.discarded', entityType: 'import_job', entityId: jobId, metadata: { file: job.file_name } });
+      return { ok: true };
+    });
+  }
+
   jobs(u: AuthUser) {
     return this.db.tx(u, (c) => rows(c, `SELECT j.id, j.file_name, j.format, j.status, j.summary - 'rows' AS summary, jsonb_array_length(j.errors) AS error_count, j.created_at, j.committed_at, us.full_name AS created_name
                                          FROM import_jobs j LEFT JOIN users us ON us.id = j.created_by ORDER BY j.created_at DESC LIMIT 50`));
@@ -351,6 +363,11 @@ export class ImportController {
   @HttpCode(200)
   commit(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.svc.commit(u, id);
+  }
+
+  @Delete('jobs/:id')
+  discard(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.svc.discard(u, id);
   }
 
   @Post('clear-data')

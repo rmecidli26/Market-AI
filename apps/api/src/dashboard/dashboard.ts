@@ -161,7 +161,7 @@ export class DashboardService {
         `SELECT dp.id, dp.batch_id, dp.variant_id, v.full_name, ${imageExpr('v')} AS image_url, pb.lot_number, pb.quantity_on_hand, pb.expires_on - ${TODAY} AS days_left, br.name AS branch_name,
                 dp.discount_pct::float, dp.current_price, dp.proposed_price, dp.expected_profit, dp.baseline_profit, dp.expected_waste, dp.confidence, dp.status
            FROM discount_proposals dp JOIN product_batches pb ON pb.id = dp.batch_id JOIN product_variants v ON v.id = dp.variant_id JOIN branches br ON br.id = dp.branch_id
-          WHERE dp.status IN ('proposed', 'approved') AND pb.status IN ('active', 'discounted') AND pb.quantity_on_hand > 0 AND ($1::uuid IS NULL OR dp.branch_id = $1)
+          WHERE dp.status IN ('proposed', 'approved') AND v.deleted_at IS NULL AND pb.status IN ('active', 'discounted') AND pb.quantity_on_hand > 0 AND ($1::uuid IS NULL OR dp.branch_id = $1)
           ORDER BY (dp.status = 'proposed') DESC, (dp.expected_profit - dp.baseline_profit) DESC LIMIT 6`,
         [branch],
       );

@@ -152,7 +152,6 @@ Sonra API xidmətinin **Environment** bölməsində `CONSOLE_ORIGIN` = saytın y
 1. `market-ai-console` xidmətinin ünvanını açın. Giriş səhifəsi (`/az/login`) görünməlidir.
 2. Addım 3-də yazdığınız e-poçtu və `MarketDemo2026` şifrəsini daxil edin. Poçtunuza 6 rəqəmli kod gələcək (spam qovluğuna da baxın).
 3. Dashboard açılmalıdır. **Endirimlər → AI endirimlər → AI analizini işə sal** basın: tövsiyələr və simulyator dolacaq.
-4. Müştəri səhifəsi: `https://SAYTINIZ.onrender.com/az/deals`
 
 **Qeyd:** Render-in pulsuz planında API 15 dəqiqə istifadə olunmayanda yatır. Ondan sonra ilk açılış 1 dəqiqəyə qədər çəkə bilər, bu normaldır. Daimi işləməsi üçün Render-in ödənişli planı lazımdır (Starter).
 

@@ -15,9 +15,9 @@ import { ImportModule } from './importer/importer';
 import { InventoryModule } from './inventory/inventory.module';
 import { NotifyModule } from './notify/notify.module';
 import { OrgModule } from './org/org';
+import { AccessRequestsModule } from './access/access-requests';
 import { PricingModule } from './pricing/pricing';
 import { PreviewModule } from './preview/preview.module';
-import { PublicSiteModule } from './publicsite/public';
 import { SecurityModule } from './security/security';
 import { TransfersModule } from './transfers/transfers';
 
@@ -35,7 +35,7 @@ export class AppModule {
       imports: [
         DatabaseModule, CommonModule, AuditModule, NotifyModule, AuthModule,
         CatalogModule, InventoryModule, ApprovalsModule, AiModule, CampaignsModule, TransfersModule,
-        OrgModule, PricingModule, SecurityModule, DashboardModule, AnalyticsModule, ImportModule, PublicSiteModule,
+        OrgModule, PricingModule, AccessRequestsModule, SecurityModule, DashboardModule, AnalyticsModule, ImportModule,
         ...(previewEnabled() ? [PreviewModule] : []),
       ],
       controllers: [HealthController],

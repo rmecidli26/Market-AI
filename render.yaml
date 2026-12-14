@@ -69,5 +69,3 @@ services:
           type: web
           name: market-ai-api
           envVarKey: RENDER_EXTERNAL_URL
-      - key: NEXT_PUBLIC_DEFAULT_STORE
-        value: DEMO

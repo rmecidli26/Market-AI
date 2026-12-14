@@ -64,6 +64,7 @@ export default function ImportPage() {
         setResult(await api(`/import/jobs/${p.jobId}/commit`, { body: {} }));
         jobs.reload();
         toast(t('im.saved'));
+        await autoAi();
       } else {
         setPreview(p);
         if (p.invalid > 0) setErr(t('im.hasErrors'));
@@ -72,6 +73,39 @@ export default function ImportPage() {
       setErr(errorText(e));
     } finally {
       setBusy(false);
+    }
+  };
+  /** After data was written the AI analysis runs by itself, so nobody has to press it separately. */
+  const autoAi = async () => {
+    try {
+      await api('/ai/run', { body: {} });
+      toast(t('im.aiAuto'));
+    } catch {
+      /* the account may not be allowed to run the AI; the Discounts page still has its own button */
+    }
+  };
+  const confirmJob = async (j: any) => {
+    if (!(await confirmDialog({ title: t('im.confirmJob'), lines: [j.file_name] }))) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      setResult(await api(`/import/jobs/${j.id}/commit`, { body: {} }));
+      jobs.reload();
+      toast(t('im.saved'));
+      await autoAi();
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const discardJob = async (j: any) => {
+    if (!(await confirmDialog({ title: t('im.discardConfirm'), lines: [j.file_name], danger: true }))) return;
+    try {
+      await api(`/import/jobs/${j.id}`, { method: 'DELETE' });
+      jobs.reload();
+    } catch (e) {
+      setErr(errorText(e));
     }
   };
   const [clearScope, setClearScope] = useState<'all' | 'sales'>('all');
@@ -109,6 +143,7 @@ export default function ImportPage() {
       setPreview(null);
       jobs.reload();
       toast(t('c.done'));
+      await autoAi();
     } catch (e) {
       setErr(errorText(e));
     } finally {
@@ -174,6 +209,7 @@ export default function ImportPage() {
                   </button>
                 )}
               </div>
+              <div className="small muted">{t('im.previewHint')}</div>
               {err && <div className="notice bad">{err}</div>}
               {result && (
                 <div className="notice ok">
@@ -332,6 +368,18 @@ export default function ImportPage() {
                       />
                     </td>
                     <td className="small muted">{j.created_name}</td>
+                    <td className="nowrap">
+                      {j.status === 'previewed' && (
+                        <div className="row" style={{ gap: 6 }}>
+                          <button className="btn sm primary" disabled={busy} onClick={() => confirmJob(j)}>
+                            {t('im.confirmJobBtn')}
+                          </button>
+                          <button className="btn sm" disabled={busy} onClick={() => discardJob(j)}>
+                            {t('im.discardBtn')}
+                          </button>
+                        </div>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

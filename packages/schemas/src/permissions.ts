@@ -31,6 +31,7 @@ export const PERMISSIONS = [
   'integration.manage',
   'notification.manage',
   'ai.configure',
+  'journal.export',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

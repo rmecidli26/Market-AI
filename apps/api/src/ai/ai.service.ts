@@ -128,7 +128,7 @@ export class AiService {
          FROM product_batches pb JOIN product_variants v ON v.id = pb.variant_id JOIN products p ON p.id = v.product_id
          LEFT JOIN categories cat ON cat.id = p.category_id
          LEFT JOIN branch_inventory bi ON bi.branch_id = pb.branch_id AND bi.variant_id = pb.variant_id
-        WHERE pb.id = $1 AND pb.company_id = $2`,
+        WHERE pb.id = $1 AND pb.company_id = $2 AND v.deleted_at IS NULL`,
       [batchId, companyId],
     );
     if (
@@ -468,11 +468,112 @@ export class AiService {
            FROM discount_proposals dp JOIN product_batches pb ON pb.id = dp.batch_id JOIN branches br ON br.id = dp.branch_id
            JOIN product_variants v ON v.id = dp.variant_id JOIN products p ON p.id = v.product_id JOIN product_groups g ON g.id = p.group_id
            LEFT JOIN users d ON d.id = dp.decided_by
-          WHERE ($1::text IS NULL OR dp.status = $1) AND ($2::uuid IS NULL OR dp.branch_id = $2)
+          WHERE v.deleted_at IS NULL AND ($1::text IS NULL OR dp.status = $1) AND ($2::uuid IS NULL OR dp.branch_id = $2)
           ORDER BY (dp.status = 'proposed') DESC, pb.expires_on, dp.created_at DESC LIMIT 500`,
         [q.status || null, branch],
       ),
     );
+  }
+
+  /**
+   * Content of today's journal. About `size` products, picked by how close they are to expiry:
+   *   80% from the critical group (2 days or less), 15% from the high group (3-5 days), 5% from medium and low (6-21 days).
+   * Products the AI has priced (open or approved proposals) come first inside each group; medium/low products without a
+   * proposal get a modest default discount (kept under the category limit and never below cost). When a group has too few
+   * products, the gap is filled from the next group. Nothing is stored. One entry per product (its earliest batch).
+   * Branch accounts only ever see their own branch.
+   */
+  journal(u: AuthUser, q: { branchId?: string; size?: string }) {
+    const branch = scopedBranch(u, q.branchId);
+    const size = Math.min(90, Math.max(9, Math.round(Number(q.size) || 36)));
+    return this.db.tx(u, async (c) => {
+      const list = await rows(
+        c,
+        `WITH cand AS (
+           SELECT DISTINCT ON (sb.variant_id) sb.id AS batch_id, sb.branch_id, sb.variant_id, sb.quantity_on_hand, sb.purchase_price,
+                  (sb.expires_on - (now() AT TIME ZONE 'Asia/Baku')::date)::int AS days_left
+             FROM sellable_batches sb
+            WHERE ($1::uuid IS NULL OR sb.branch_id = $1) AND sb.expires_on - (now() AT TIME ZONE 'Asia/Baku')::date <= 21
+            ORDER BY sb.variant_id, sb.expires_on, sb.quantity_on_hand DESC
+         )
+         SELECT c.batch_id, c.branch_id, br.name AS branch_name, c.variant_id, c.days_left, c.quantity_on_hand,
+                v.full_name, v.sku, g.name AS group_name, ${imageExpr('v')} AS image_url,
+                COALESCE(bi.local_price, v.selling_price)::bigint AS price,
+                COALESCE(NULLIF(v.cost_price, 0), c.purchase_price, 0)::bigint AS cost,
+                COALESCE(cat.max_discount_pct, 50)::float AS max_pct,
+                dp.id AS proposal_id, dp.discount_pct::float AS dp_pct, dp.proposed_price AS dp_price, dp.current_price AS dp_current, dp.status AS dp_status
+           FROM cand c
+           JOIN product_variants v ON v.id = c.variant_id JOIN products p ON p.id = v.product_id JOIN product_groups g ON g.id = p.group_id
+           JOIN branches br ON br.id = c.branch_id
+           LEFT JOIN categories cat ON cat.id = p.category_id
+           LEFT JOIN branch_inventory bi ON bi.branch_id = c.branch_id AND bi.variant_id = c.variant_id
+           LEFT JOIN LATERAL (
+             SELECT d.id, d.discount_pct, d.proposed_price, d.current_price, d.status FROM discount_proposals d
+              WHERE d.batch_id = c.batch_id AND d.status IN ('proposed', 'approved')
+              ORDER BY (d.status = 'approved') DESC, d.discount_pct DESC LIMIT 1) dp ON true`,
+        [branch],
+      );
+      const defaultPct = { critical: 15, high: 10, medium: 10, low: 5 } as const;
+      type Band = keyof typeof defaultPct;
+      const bandOf = (d: number): Band => (d <= 2 ? 'critical' : d <= 5 ? 'high' : d <= 10 ? 'medium' : 'low');
+      const items = [] as any[];
+      for (const r of list as any[]) {
+        const band = bandOf(r.days_left);
+        let pct: number;
+        let proposed: number;
+        let current: number;
+        let source: 'ai' | 'default';
+        if (r.proposal_id) {
+          pct = r.dp_pct;
+          proposed = Number(r.dp_price);
+          current = Number(r.dp_current);
+          source = 'ai';
+        } else {
+          const price = Number(r.price);
+          pct = Math.min(defaultPct[band], r.max_pct);
+          proposed = Math.round((price * (1 - pct / 100)) / 5) * 5;
+          current = price;
+          source = 'default';
+          if (!(price > 0) || (Number(r.cost) > 0 && proposed < Number(r.cost))) continue; // never below cost
+        }
+        if (!(pct > 0) || r.days_left <= 0) continue;
+        items.push({
+          id: r.proposal_id ?? r.batch_id, batch_id: r.batch_id, variant_id: r.variant_id, full_name: r.full_name, sku: r.sku,
+          group_name: r.group_name, image_url: r.image_url, branch_id: r.branch_id, branch_name: r.branch_name,
+          current_price: current, proposed_price: proposed, discount_pct: pct, days_left: r.days_left, quantity_on_hand: r.quantity_on_hand,
+          status: r.proposal_id ? r.dp_status : 'suggested', band, source,
+        });
+      }
+      const byBand = (b: Band) =>
+        items.filter((i) => i.band === b).sort((a, b2) => Number(b2.source === 'ai') - Number(a.source === 'ai') || b2.discount_pct - a.discount_pct || a.days_left - b2.days_left);
+      const pools: Record<Band, any[]> = { critical: byBand('critical'), high: byBand('high'), medium: byBand('medium'), low: byBand('low') };
+      const available = { critical: pools.critical.length, high: pools.high.length, medium: pools.medium.length, low: pools.low.length };
+      const quota = { critical: Math.round(size * 0.8), high: Math.round(size * 0.15), rest: 0 };
+      quota.rest = Math.max(0, size - quota.critical - quota.high);
+      const chosen: any[] = [];
+      const take = (arr: any[], n: number) => chosen.push(...arr.splice(0, n));
+      take(pools.critical, quota.critical);
+      take(pools.high, quota.high);
+      // The last 5% alternate between the medium and the low group.
+      for (let i = 0; i < quota.rest && (pools.medium.length || pools.low.length); i++) take(i % 2 === 0 && pools.medium.length ? pools.medium : pools.low.length ? pools.low : pools.medium, 1);
+      // Gaps are filled from what is left, most urgent group first.
+      for (const b of ['critical', 'high', 'medium', 'low'] as Band[]) if (chosen.length < size) take(pools[b], size - chosen.length);
+      chosen.sort((a, b) => String(a.group_name ?? '').localeCompare(String(b.group_name ?? '')) || b.discount_pct - a.discount_pct);
+      const picked = { critical: 0, high: 0, medium: 0, low: 0 };
+      for (const i of chosen) picked[i.band as Band]++;
+      return {
+        items: chosen,
+        summary: { target: size, total: chosen.length, picked, available, fromAi: chosen.filter((i) => i.source === 'ai').length, fromDefault: chosen.filter((i) => i.source === 'default').length },
+      };
+    });
+  }
+
+  /** Records that the journal was printed or downloaded (the permission is checked by the controller). */
+  journalExported(u: AuthUser, b: { branchId?: string | null; count: number; kind: 'print' | 'pdf' }) {
+    return this.db.tx(u, async (c) => {
+      await this.audit.record(c, { companyId: u.companyId, branchId: b.branchId ?? u.branchId ?? null, actorUserId: u.id, action: 'journal.exported', entityType: 'journal', metadata: { count: b.count, kind: b.kind } });
+      return { ok: true };
+    });
   }
 
   /**

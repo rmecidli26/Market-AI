@@ -23,7 +23,6 @@ change it (`403 PASSWORD_CHANGE_REQUIRED`).
 | Security      | `GET security/overview` · `GET security/alerts` · `POST security/alerts/:id` · `GET security/audit` · `GET security/audit/verify` · `GET security/logins` · `GET security/sessions` · `POST security/sessions/:id/revoke`                        |
 | Dashboard     | `GET dashboard/summary?branchId=&days=`                                                                                                                                                                                                          |
 | Import        | `GET import/templates/:kind/:format` (kind products, batches, sales; format xlsx, csv, sql) · `POST import/preview` · `POST import/jobs/:id/commit` · `GET import/jobs` · `GET import/export/batches.xlsx`                                       |
-| Public        | `GET public/stores/:code/deals` (no login; only sellable, approved, live discounts; expired batches never appear)                                                                                                                                |
 | Preview       | `GET preview/overview` (only when `PREVIEW_API_ENABLED=true` and not production)                                                                                                                                                                 |
 
 SQL import only reads `INSERT` rows from the file; the SQL is never executed.

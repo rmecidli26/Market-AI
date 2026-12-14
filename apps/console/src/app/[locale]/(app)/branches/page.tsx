@@ -30,7 +30,6 @@ export default function Branches() {
           </button>
         </Can>
       </PageHead>
-      <div className="chart-note" style={{ margin: '-4px 0 12px' }}>{t('b.publicHint')}</div>
       {error && <ErrorBox error={error} onRetry={reload} />}
       {loading && !data && <Loading />}
       <div className="grid g3">
@@ -79,7 +78,6 @@ export default function Branches() {
               </a>
             </div>
             <div className="row small" style={{ marginTop: 10 }}>
-              {b.is_public ? <Badge kind="info">{t('b.public')}</Badge> : <Badge kind="muted">{t('b.hidden')}</Badge>}
               {b.latitude && (
                 <span className="faint mono">
                   {Number(b.latitude).toFixed(4)}, {Number(b.longitude).toFixed(4)}
@@ -167,14 +165,6 @@ function BranchForm({ b, onClose, onDone }: { b: any; onClose: () => void; onDon
               onChange={(e) => setF({ ...f, longitude: e.target.value })}
             />
           </Field>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={f.isPublic}
-              onChange={(e) => setF({ ...f, isPublic: e.target.checked })}
-            />{' '}
-            {t('b.public')}
-          </label>
           <Field label={t('c.status')}>
             <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
               <option value="active">{t('s.active')}</option>

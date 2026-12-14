@@ -10,7 +10,6 @@ Jurnal AI-nin endirim təklif etdiyi məhsullardan avtomatik qurulan mağaza kat
 - **Kitab kimi vərəqləmək:** «Əvvəlki / Növbəti» düymələri, səhifəyə klik və ya ← → düymələri.
 - **Rənglər:** seçdiyiniz temanın rənglərində (Ayarlar → Tema). Tema dəyişəndə jurnal da dəyişir.
 - **PDF:** «PDF kimi endir» düyməsi A4 səhifələrlə çap pəncərəsini açır; printer yerinə «PDF kimi saxla» seçin. Brauzerdə əlavə quraşdırma və ya xarici xidmət lazım deyil.
-- Alıcı üçün açıq səhifə (`/deals`) dəyişməyib; jurnal yalnız idarə panelindədir.
 
 ## Bayram qaydaları (fuzzy məntiq)
 

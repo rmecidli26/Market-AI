@@ -13,6 +13,7 @@
     "db:scenario:transfer": "tsx src/database/transfer-scenario.cli.ts",
     "db:demo:topup": "tsx src/database/demo-topup.cli.ts",
     "db:clear": "tsx src/database/clear-data.cli.ts",
+    "db:photos": "tsx src/database/photos.cli.ts",
     "start:prod": "node dist/database/migrate.cli.js && node dist/main.js"
   },
   "dependencies": {

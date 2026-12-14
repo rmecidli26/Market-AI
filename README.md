@@ -49,7 +49,6 @@ Open http://localhost:3000/az/login.
 Every login asks for a 6-digit email code. Until SMTP is configured in `.env`, the code is **printed in
 the API console** (the `pnpm dev` window), not emailed.
 
-Customer page (no login): http://localhost:3000/az/deals
 
 ## What is included
 
@@ -66,7 +65,6 @@ Customer page (no login): http://localhost:3000/az/deals
 | Dashboard, analytics, expiry board, tasks, notifications                                    | Working                                 |
 | Excel / CSV / SQL import with preview, templates, Excel export                              | Working, tested                         |
 | Employees and branches management, company settings, 10 themes, AZ / EN / RU                | Working                                 |
-| Public customer deals page                                                                  | Working                                 |
 | Email delivery                                                                              | Needs SMTP in `.env`                    |
 | ERP / POS / SAP connectors, online ordering, payment, maps                                  | Not connected                           |
 | Super Admin screen for managing several companies                                           | Not built (API supports platform admin) |

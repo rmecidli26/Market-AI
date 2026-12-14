@@ -16,6 +16,7 @@
     "db:scenario:transfer": "pnpm --filter @market-ai/api run db:scenario:transfer",
     "db:demo:topup": "pnpm --filter @market-ai/api run db:demo:topup",
     "db:clear": "pnpm --filter @market-ai/api run db:clear",
+    "db:photos": "pnpm --filter @market-ai/api run db:photos",
     "dev": "pnpm --parallel --filter @market-ai/api --filter @market-ai/console run dev",
     "build:api": "pnpm --filter @market-ai/schemas run build && pnpm --filter @market-ai/api run build",
     "start:api": "pnpm --filter @market-ai/api run start:prod",

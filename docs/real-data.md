@@ -146,3 +146,21 @@ pnpm db:clear --yes --sales-only   # yalnız satış tarixçəsi
 ## Hansı filiala yazılır
 
 Partiyalar, satışlar və qiymətlər filiala aiddir. Import və Satış yüklə səhifələrində **Filial** seçimi var: konkret filial seçsəniz, faylın bütün sətirləri həmin filiala yazılır və `branch_code` sütunu boş qala bilər. Faylda başqa filialın kodu yazılıbsa, o sətir xəta sayılır. Seçim «Faylda yazılan filial» olarsa, hər sətir öz `branch_code` sütununa görə gedir (kod yoxdursa sətir xəta olur; yalnız qiymət importunda boş kod bütün filiallar üçün qiymət deməkdir). Məhsul kataloqu bütün filiallar üçün ortaqdır, ona görə orada filial seçimi yoxdur. Filial hesabı ilə girən istifadəçi yalnız öz filialına yükləyə bilər.
+
+## Jurnal: seçim, say, çap icazəsi
+
+- **Seçim:** bugünkü jurnal təxminən **80% kritik** (≤2 gün qalıb), **15% yüksək** (3–5 gün), **5% orta/aşağı** (6–21 gün) məhsuldan qurulur (`GET /ai/journal`). Hər qrupda əvvəl AI-nin təklif etdiyi məhsullar gəlir. Təklifi olmayan orta/aşağı məhsula qiymətdən aşağı düşməyən, kateqoriya limitini aşmayan standart endirim yazılır; bu qiymət sistemdə **tətbiq olunmayıb**, çapdan əvvəl AI analizini işlədib təsdiqləyin.
+- **Say:** jurnalın üstündə yazılmır. Admin üçün jurnalın altında «Jurnalın tərkibi» qutusu var (cəmi, qruplar üzrə seçilən/mövcud, hədəf say).
+- **Filial jurnalı:** hər filial öz məlumatı ilə jurnal hazırlaya bilir. Çap və PDF üçün `journal.export` icazəsi lazımdır (şirkət adminində var). İcazəsi olmayan istifadəçi sol menyuda «İcazələr və istəklər» səhifəsindən (və ya jurnaldakı düymədən) istək göndərir, admin təsdiq edir və ya sonra geri alır (`access_requests`, miqrasiya 0023). Hər çap/PDF audit jurnalına yazılır (`journal.exported`). Qeyd: PDF brauzerdə düzəldildiyi üçün icazə düyməni və çap səhifəsini bağlayır, ekranda görünən jurnalın şəklini çəkməyi isə texniki olaraq əngəlləmir.
+
+## Silinmiş məhsullar hər yerdən yox olur
+
+Miqrasiya 0023 `sellable_batches` görünüşünü dəyişir: silinmiş (kataloqdan çıxarılmış) məhsulun partiyaları stokda, dashboard-da, AI-da və jurnalda görünmür. Məhsul silinəndə onun açıq endirim təklifləri də bağlanır, köhnələr miqrasiya ilə bir dəfə bağlanır. Bütün məlumatı silmək üçün İdxal səhifəsindəki «Məlumatları sil» və ya `pnpm db:clear` işlədilir.
+
+## İdxal: «Gözləyir»
+
+Yoxlanıb amma təsdiqlənməyən yükləmələr tarixçədə «Gözləyir» görünür. Orada **Təsdiqlə** (bazaya yazır) və **Ləğv et** (silir) düymələri var. Yazılandan sonra AI analizi avtomatik işləyir. «Yalnız yoxla» heç nə yazmır.
+
+## Real məhsul şəkilləri (`pnpm db:photos`)
+
+Öz kompüterinizdə (internet lazımdır) işlədin: `pnpm db:photos` hər şəkilsiz məhsul üçün Open Food Facts-də axtarır, tapılan **ad və linki göstərir**, heç nə yazmır. Siyahını oxuyun, düzgündürsə `pnpm db:photos --yes`. Ad 60%-dən az uyğun gələndə şəkil qoyulmur (yanlış məhsuldan şəkil olmasın). Şəkil kopyalanmır, yalnız link saxlanır. Bütün məhsulların şəkli tapılmayacaq: yerli/DEMO məhsulların çoxu Open Food Facts-də yoxdur, onlar çəkilmiş şəkillə qalır.

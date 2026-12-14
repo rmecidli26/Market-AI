@@ -412,6 +412,11 @@ export class CatalogService {
         [id],
       );
       if (!r.rowCount) throw new NotFoundException();
+      // The product is gone everywhere at once: its open discount offers close too.
+      await c.query(
+        `UPDATE discount_proposals SET status = 'expired', valid_to = now() WHERE variant_id = $1 AND status IN ('proposed', 'approved')`,
+        [id],
+      );
       await this.audit.record(c, {
         companyId: u.companyId,
         actorUserId: u.id,

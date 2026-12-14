@@ -107,20 +107,19 @@ describe('suspicious stock removal', () => {
   });
 });
 
-describe('expired stock is never sold or shown', () => {
-  it('expiry job blocks the batch and the public page never lists it', async () => {
+describe('expired stock is never sold', () => {
+  it('a batch past its expiry date leaves the sellable stock', async () => {
     const hq = await signIn('leyla.hasanova@demo.market-ai.test');
     await hq.post('/api/v1/ai/run').send({}).expect(200);
     const proposals = (await hq.get('/api/v1/ai/proposals?status=proposed').expect(200)).body;
     expect(proposals.length).toBeGreaterThan(0);
     for (const p of proposals.slice(0, 3)) await hq.post(`/api/v1/ai/proposals/${p.id}/decision`).send({ decision: 'approved' }).expect(200);
-    let deals = (await request(app.getHttpServer()).get('/api/v1/public/stores/DEMO/deals').expect(200)).body.deals;
-    expect(deals.length).toBeGreaterThan(0);
-    const target = deals[0];
-    // Move one approved batch past its expiry date, as if days went by.
-    await withTenant(db.pool, { platformAdmin: true }, (c) => c.query(`UPDATE product_batches SET expires_on = (now() AT TIME ZONE 'Asia/Baku')::date - 1, manufactured_on = NULL WHERE id = $1`, [target.id]));
-    deals = (await request(app.getHttpServer()).get('/api/v1/public/stores/DEMO/deals').expect(200)).body.deals;
-    expect(deals.find((d: any) => d.id === target.id)).toBeUndefined();
+    const target = proposals[0].batch_id;
+    const sellable = (id: string) => withTenant(db.pool, { platformAdmin: true }, async (c) => (await c.query(`SELECT count(*)::int AS n FROM sellable_batches WHERE id = $1`, [id])).rows[0].n);
+    expect(await sellable(target)).toBe(1);
+    // Move the batch past its expiry date, as if days went by.
+    await withTenant(db.pool, { platformAdmin: true }, (c) => c.query(`UPDATE product_batches SET expires_on = (now() AT TIME ZONE 'Asia/Baku')::date - 1, manufactured_on = NULL WHERE id = $1`, [target]));
+    expect(await sellable(target)).toBe(0);
   });
 });
 

@@ -57,7 +57,7 @@ export class InventoryService {
                   (SELECT dp.status FROM discount_proposals dp WHERE dp.batch_id = pb.id AND dp.status IN ('proposed','approved') ORDER BY dp.created_at DESC LIMIT 1) AS proposal_status
              FROM product_batches pb JOIN branches br ON br.id = pb.branch_id
              JOIN product_variants v ON v.id = pb.variant_id JOIN products p ON p.id = v.product_id JOIN product_groups g ON g.id = p.group_id
-            WHERE ($1::uuid IS NULL OR pb.branch_id = $1)
+            WHERE v.deleted_at IS NULL AND ($1::uuid IS NULL OR pb.branch_id = $1)
               AND ($2::text IS NULL OR pb.status = $2)
               AND ($3::int IS NULL OR (pb.expires_on - (now() AT TIME ZONE 'Asia/Baku')::date) <= $3)
               AND ($4::text IS NULL OR v.full_name ILIKE '%' || $4 || '%' OR pb.lot_number ILIKE $4 || '%' OR v.sku ILIKE $4 || '%'
@@ -310,7 +310,7 @@ export class InventoryService {
                 (pb.quantity_on_hand * COALESCE(NULLIF(v.cost_price, 0), pb.purchase_price, 0))::bigint AS value
            FROM product_batches pb JOIN branches br ON br.id = pb.branch_id
            JOIN product_variants v ON v.id = pb.variant_id JOIN products p ON p.id = v.product_id JOIN product_groups g ON g.id = p.group_id
-          WHERE pb.expires_on <= (now() AT TIME ZONE 'Asia/Baku')::date AND ($1::uuid IS NULL OR pb.branch_id = $1)
+          WHERE v.deleted_at IS NULL AND pb.expires_on <= (now() AT TIME ZONE 'Asia/Baku')::date AND ($1::uuid IS NULL OR pb.branch_id = $1)
           ORDER BY pb.expires_on DESC, v.full_name
           LIMIT 3000`,
         [branch],
