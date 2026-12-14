@@ -200,6 +200,12 @@ export function Shell({ children }: { children: ReactNode }) {
       items: [{ path: '/access', label: 'nav.access', count: accessPending }],
     },
     {
+      key: 'boycott',
+      label: 'bc.title',
+      icon: 'alert',
+      items: [{ path: '/boycott', label: 'bc.title', perm: ['company.manage'] }],
+    },
+    {
       key: 'security',
       label: 'nav.security',
       icon: 'shield',
@@ -373,6 +379,7 @@ function Topbar() {
     ['nav.transfers', '/transfers'],
     ['nav.approvals', '/approvals'],
     ['nav.access', '/access'],
+    ['bc.title', '/boycott'],
     ['nav.security', '/security'],
     ['nav.analytics', '/analytics'],
     ['nav.reports', '/analytics'],

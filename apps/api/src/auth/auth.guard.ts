@@ -16,6 +16,7 @@ export class AuthGuard implements CanActivate {
     if (!token) throw new UnauthorizedException('Sign in required');
     const user = await this.auth.resolve(token);
     if (!user) throw new UnauthorizedException('Session expired');
+    user.readOnly = req.method === 'GET';
     req.user = user;
     // A temporary password allows nothing but reading the session and changing the password.
     if (user.mustChangePassword && !/\/auth\/(me|password|logout)$/.test(req.path)) throw new ForbiddenException({ message: 'Password change required', code: 'PASSWORD_CHANGE_REQUIRED' });

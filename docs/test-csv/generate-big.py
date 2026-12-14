@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generates a large test data set for the import page (400 products, ~700 batches, 45 days of sales in 3 files).
+"""Generates a large test data set for the import page (400 products, ~700 batches, 90 days of sales in 6 files).
    python3 generate-big.py [YYYY-MM-DD]   (the date = "today", default: today's date)
-Upload order on the Import page: 1 products, 2 batches, 3a, 3b, 3c sales. For batches and sales pick the branch in the
+Upload order on the Import page: 1 products, 2 batches, 3a-3f sales. For batches and sales pick the branch in the
 "Filial" selector (the files have no branch_code). Re-running with the same date gives the same files."""
 import csv, random, sys, datetime as dt, os
 
@@ -80,15 +80,38 @@ for p in products:
         rows_b.append(["", p["sku"], "", f"BIG-{n:04d}", "", mfg.isoformat(), exp.isoformat(), qty, f"{p['purchase']:.2f}"])
 write("big2-partiyalar.csv", "branch_code,sku,barcode,lot_number,serial_number,manufactured_on,expires_on,quantity,purchase_price".split(","), rows_b)
 
-# sales: 45 days up to yesterday in three files of 15 days (a file this size uploads in about a minute)
-chunks = [[], [], []]
+# sales: 90 days up to yesterday in six files of 15 days. Built to look like a real shop:
+#  - weekly rhythm (Fri-Sun busy), pay-day bumps (1st-5th, 15th-20th), a slow upward trend,
+#  - one shared "weather/traffic" factor per day (so the whole shop has good and bad days),
+#  - products differ a lot (a few best-sellers, a long tail), some are seasonal (cold drinks fall, tea rises in winter),
+#  - short promotions (a product sells more for a week at a lower price), rare sold-out days.
+srnd = random.Random(777)
+WEEK = [.86, .84, .9, .97, 1.15, 1.32, 1.12]
+DAYS = 90
+daily = {}
+for d in range(DAYS, 0, -1):
+    day = today - dt.timedelta(days=d)
+    f = WEEK[day.weekday()] * (1 + (DAYS - d) * 0.0012)
+    if day.day <= 5 or 15 <= day.day <= 20: f *= 1.10
+    daily[day] = f * srnd.gauss(1, .07)
+SEASON = {"ICKI": lambda t: 1.15 - .4 * t, "CAY": lambda t: .85 + .45 * t, "SIRNIYYAT": lambda t: .9 + .25 * t, "DONDURULMUS": lambda t: 1.1 - .3 * t, "MEYVE": lambda t: 1.1 - .2 * t}
+chunks = [[] for _ in range(DAYS // 15)]
 for p in products:
-    base = max(1.0, p["demand"] * rnd.uniform(.5, 1.4))
-    for d in range(45, 0, -1):
+    base = max(.8, p["demand"] * srnd.lognormvariate(-.1, .55))
+    drift = srnd.uniform(-.0015, .004)
+    promo_start = srnd.randint(1, DAYS - 8) if srnd.random() < .35 else None
+    for d in range(DAYS, 0, -1):
         day = today - dt.timedelta(days=d)
-        q = int(round(base * (1.25 if day.weekday() >= 4 else 1) * rnd.uniform(.6, 1.4)))
-        if q > 0: chunks[(45 - d) // 15].append(["", p["sku"], "", day.isoformat(), q, f"{p['price']:.2f}", 0, f"{p['cost']:.2f}"])
+        t = (DAYS - d) / DAYS
+        mean = base * daily[day] * (1 + drift * (DAYS - d)) * SEASON.get(p["code"], lambda t: 1)(t)
+        price = p["price"]
+        if promo_start and promo_start <= DAYS - d < promo_start + 7:
+            mean *= 1.55
+            price = round(price * .85, 2)
+        q = int(round(max(0, srnd.gauss(mean, mean ** .5 * .9))))
+        if srnd.random() < .015: q = 0
+        if q > 0: chunks[(DAYS - d) // 15].append(["", p["sku"], "", day.isoformat(), q, f"{price:.2f}", 0, f"{p['cost']:.2f}"])
 for i, ch in enumerate(chunks):
-    write(f"big3{'abc'[i]}-satislar.csv", "branch_code,sku,barcode,sold_on,quantity,unit_price,discount,unit_cost".split(","), ch)
+    write(f"big3{'abcdef'[i]}-satislar.csv", "branch_code,sku,barcode,sold_on,quantity,unit_price,discount,unit_cost".split(","), ch)
 rows_s = [r for ch in chunks for r in ch]
 print(len(products), "products,", len(rows_b), "batches,", len(rows_s), "sales rows")

@@ -16,6 +16,7 @@ import { InventoryModule } from './inventory/inventory.module';
 import { NotifyModule } from './notify/notify.module';
 import { OrgModule } from './org/org';
 import { AccessRequestsModule } from './access/access-requests';
+import { BoycottModule } from './boycott/boycott';
 import { PricingModule } from './pricing/pricing';
 import { PreviewModule } from './preview/preview.module';
 import { SecurityModule } from './security/security';
@@ -35,7 +36,7 @@ export class AppModule {
       imports: [
         DatabaseModule, CommonModule, AuditModule, NotifyModule, AuthModule,
         CatalogModule, InventoryModule, ApprovalsModule, AiModule, CampaignsModule, TransfersModule,
-        OrgModule, PricingModule, AccessRequestsModule, SecurityModule, DashboardModule, AnalyticsModule, ImportModule,
+        OrgModule, PricingModule, AccessRequestsModule, BoycottModule, SecurityModule, DashboardModule, AnalyticsModule, ImportModule,
         ...(previewEnabled() ? [PreviewModule] : []),
       ],
       controllers: [HealthController],

@@ -164,3 +164,10 @@ Yoxlanıb amma təsdiqlənməyən yükləmələr tarixçədə «Gözləyir» gö
 ## Real məhsul şəkilləri (`pnpm db:photos`)
 
 Öz kompüterinizdə (internet lazımdır) işlədin: `pnpm db:photos` hər şəkilsiz məhsul üçün Open Food Facts-də axtarır, tapılan **ad və linki göstərir**, heç nə yazmır. Siyahını oxuyun, düzgündürsə `pnpm db:photos --yes`. Ad 60%-dən az uyğun gələndə şəkil qoyulmur (yanlış məhsuldan şəkil olmasın). Şəkil kopyalanmır, yalnız link saxlanır. Bütün məhsulların şəkli tapılmayacaq: yerli/DEMO məhsulların çoxu Open Food Facts-də yoxdur, onlar çəkilmiş şəkillə qalır.
+
+## Boykot filtri (sol menyu → «Boykot filtri»)
+
+- **Siyahı:** marka və ya söz yazırsınız (məs. `Fanta`); məhsulun markasında və ya adında həmin söz keçirsə (böyük/kiçik hərf fərqi yoxdur) o məhsul uyğun sayılır. İki hazır siyahı var (internetdən araşdırılıb, mənbələri kartda yazılıb): *Azərbaycan sosial şəbəkə çağırışı* (McDonald's, Burger King, Papa John's, Johnson & Johnson) və *BDS çağırış etdiyi ərzaq/məişət markaları* (Coca-Cola, Fanta, Sprite, Schweppes, SodaStream, Sabra, Osem, Ahava, Carrefour). Bunlar yalnız açıq çağırışların olduğunu göstərir, doğruluğunu sistem qiymətləndirmir; hər sözü söndürmək və ya silmək olar.
+- **Filtr açıq olanda:** uyğun məhsullar məhsul siyahısından, stokdan, vaxtı bitənlərdən, AI təkliflərindən, dashboard və analitika rəqəmlərindən (satış daxil), köçürmələrdən və **jurnaldan** çıxır. **Bazadan heç nə silinmir.** Filtri bağlayanda hamısı dərhal qayıdır.
+- **Necə işləyir (0024):** `boycott_hidden_variants` cədvəli uyğun məhsulları saxlayır (yalnız filtr açıq olanda); məhsul daşıyan 10 cədvəldə «yalnız oxu» sorğularında (GET) bu sətirləri gizlədən məhdudlaşdırıcı RLS qaydası var. Yazma əməliyyatları (idxal, AI analizi, stok qəbulu) hər şeyi görür, ona görə yüklənən fayllar və AI məlumat itirmir. Yeni/adı dəyişən məhsul trigger ilə dərhal yoxlanır.
+- **Qeyd:** gizlədilən məhsula AI analizi yenə təklif yaradır, amma o təkliflər ekranda və jurnalda görünmür.

@@ -18,6 +18,8 @@ export interface AuthUser {
   passwordSet: boolean;
   /** True when this session was opened through "forgot password": a new password needs no old one. */
   passwordReset: boolean;
+  /** True for GET requests: they hide boycotted products. Writes always see everything. */
+  readOnly?: boolean;
   companyName: string | null;
   branchName: string | null;
 }

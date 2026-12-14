@@ -5,6 +5,8 @@ export interface TenantContext {
   companyId?: string;
   userId?: string;
   platformAdmin?: boolean;
+  /** Read requests hide the products on the company's boycott list (see migration 0024). */
+  hideBoycott?: boolean;
 }
 
 /**
@@ -26,8 +28,9 @@ export async function withTenant<T>(
     await client.query(
       `SELECT set_config('app.company_id', $1, true),
               set_config('app.user_id', $2, true),
-              set_config('app.platform_admin', $3, true)`,
-      [ctx.companyId ?? '', ctx.userId ?? '', ctx.platformAdmin ? 'on' : 'off'],
+              set_config('app.platform_admin', $3, true),
+              set_config('app.hide_boycott', $4, true)`,
+      [ctx.companyId ?? '', ctx.userId ?? '', ctx.platformAdmin ? 'on' : 'off', ctx.hideBoycott ? 'on' : 'off'],
     );
     const result = await fn(client);
     await client.query('COMMIT');

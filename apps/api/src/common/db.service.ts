@@ -16,7 +16,7 @@ export class Db {
       if (user.scope === 'platform') return withTenant(this.pool, { platformAdmin: true, userId: user.id }, fn);
       throw new ForbiddenException('No company');
     }
-    return withTenant(this.pool, { companyId: user.companyId, userId: user.id }, fn);
+    return withTenant(this.pool, { companyId: user.companyId, userId: user.id, hideBoycott: user.readOnly }, fn);
   }
 
   /** Platform context: only for auth, background jobs and the public customer endpoints. */
