@@ -1,32 +1,32 @@
 /* Market AI design system. Colors come only from CSS variables set by src/lib/themes.ts
-   (applyTheme). The :root values below are the default theme (Navy Gold) for pages that load
+   (applyTheme). The :root values below are the default theme (Market AI: navy and green) for pages that load
    before a user is known (login, customer site). */
 :root {
-  --sb1: #0d2341;
-  --sb2: #071629;
-  --bg1: #f7f1e8;
-  --bg2: #efe4d3;
-  --primary: #0f2747;
-  --gold: #d6a462;
-  --c1: #0f2747;
-  --c2: #e1bf8e;
+  --sb1: #0b1f3a;
+  --sb2: #071529;
+  --bg1: #f3f7f5;
+  --bg2: #e4eee9;
+  --primary: #0b1f3a;
+  --gold: #22c55e;
+  --c1: #0b1f3a;
+  --c2: #22c55e;
   --c3: #2f6db3;
   --c4: #8a94a3;
-  --accent: #0f2747;
-  --accent2: #8a6a3a;
+  --accent: #0b1f3a;
+  --accent2: #166534;
   --text: #1b2433;
   --muted: #5d6675;
   --faint: #8b919b;
   --surface: rgba(255, 252, 247, 0.92);
-  --surface2: #f6ecdd;
+  --surface2: #eaf2ee;
   --line: rgba(60, 45, 25, 0.1);
   --line2: rgba(60, 45, 25, 0.18);
   --input: #fffdf9;
-  --kpi-dark: linear-gradient(135deg, #0f2747, #0a1c33);
-  --kpi-light: linear-gradient(135deg, #fffaf2, #f6e3c6);
+  --kpi-dark: linear-gradient(135deg, #0b1f3a, #071529);
+  --kpi-light: linear-gradient(135deg, #f8fffb, #d6f3e1);
   --on-primary: #fff;
-  --gold-soft: #f6e6cc;
-  --gold-ink: #7a5a2a;
+  --gold-soft: #dcfce7;
+  --gold-ink: #166534;
   --shadow: 0 8px 24px rgba(70, 50, 20, 0.08);
   --grid: rgba(60, 45, 25, 0.08);
   --ok: #1f9d55;
@@ -1777,8 +1777,10 @@ tfoot td {
 .jhead>*{position:relative;z-index:1}
 .jbrand{display:flex;align-items:center;gap:1.6cqw;font-weight:800;font-size:2.8cqw;letter-spacing:.02em;opacity:.95}
 .jbrand.big{font-size:4.6cqw}
-.jlogo{display:inline-grid;place-items:center;width:5.4cqw;height:5.4cqw;border-radius:1.6cqw;background:#fff;color:var(--primary);font-weight:900;font-size:3.4cqw}
-.jbrand.big .jlogo{width:8cqw;height:8cqw;font-size:5cqw;border-radius:2.4cqw}
+.jlogo{display:block;flex:none;width:5.4cqw;height:5.4cqw}
+.jbrand.big .jlogo{width:10cqw;height:10cqw}
+.jhl{display:flex;align-items:center;gap:3cqw}
+.jlogo.xl{width:13.4cqw;height:13.4cqw}
 .jtitle{margin-top:1.2cqw;font-size:7.4cqw;font-weight:800;line-height:1;letter-spacing:-.02em}
 .jdate{font-size:2.6cqw;font-weight:700;background:rgba(255,255,255,.18);padding:1cqw 2.2cqw;border-radius:99cqw}
 .jribbon{background:var(--gold);color:#241a05;font-weight:800;font-size:2.7cqw;text-align:center;padding:1.2cqw 2cqw;letter-spacing:.02em}
@@ -1901,26 +1903,20 @@ tfoot td {
 .jcover.cv-neft .jstore,.jcover.cv-teacher .jstore,.jcover.cv-national .jstore{text-shadow:0 0 1.4cqw rgba(0,0,0,.6)}
 .jcover.cv-children .jstore{color:#10316b}
 
-/* Sign-in page picture */
-.auth-hero{padding:40px 48px;gap:18px}
-.auth-hero .big{font-size:38px}
-.login-art{border-radius:24px;overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.18);box-shadow:0 24px 50px rgba(0,0,0,.28);max-width:780px}
-.login-art svg,.login-art img{display:block;width:100%;height:auto}
-.login-art img{aspect-ratio:600/440;object-fit:cover}
-.auth-hero .features{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px;max-width:780px}
-.auth-hero .features .feature{max-width:none}
-.auth-hero .features .feature .ico{width:34px;height:34px}
-.auth-hero .features .feature .muted{display:none}
-@media (max-height:760px){.auth-hero .features{display:none}}
-.login-art img[hidden]{display:none !important}
-
-.login-art img{aspect-ratio:16/9}
-.login-slogan{font-size:22px;font-weight:700;line-height:1.35;max-width:780px;color:#fff;letter-spacing:.2px}
-.login-slogan::first-line{color:var(--gold)}
-@media (max-height:860px){.login-slogan{font-size:19px}}
-/* Sign-in picture fills the free width of the left side */
-.auth-hero{padding:40px 56px}
-.login-art{max-width:none;width:100%}
-.login-art img,.login-art svg{width:100%;max-height:64vh}
-.login-art img{aspect-ratio:auto;height:auto;object-fit:cover}
-.login-slogan{max-width:none;font-size:clamp(20px,1.9vw,30px)}
+/* Sign-in page (light: no picture, paints at once) */
+.auth-wrap{grid-template-columns:minmax(0,1.05fr) minmax(360px,520px)}
+.auth-hero{padding:44px 56px;gap:0;justify-content:space-between;background:
+  radial-gradient(60% 50% at 85% 8%,rgba(34,197,94,.22),transparent 70%),
+  radial-gradient(50% 45% at 0% 100%,rgba(56,189,248,.14),transparent 70%),
+  linear-gradient(170deg,#0b1f3a,#071529)}
+.auth-hero::after{content:"";position:absolute;right:-90px;bottom:-90px;width:420px;height:420px;border-radius:50%;border:44px solid rgba(34,197,94,.10);border-right-color:transparent;transform:rotate(-30deg);pointer-events:none}
+.ah-brand{display:flex;align-items:center;gap:16px}
+.ah-name{font-size:34px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.ah-name b{color:#22c55e}
+.ah-body{max-width:560px;position:relative;z-index:1}
+.login-slogan{margin:0;font-size:clamp(28px,3vw,44px);font-weight:800;line-height:1.15;letter-spacing:-.02em;color:#fff;max-width:none}
+.login-slogan::first-line{color:#22c55e}
+.ah-tag{margin:18px 0 0;font-size:17px;color:rgba(255,255,255,.7)}
+.login-mobile-brand{display:none;align-items:center;gap:10px;font-size:22px;font-weight:800}
+.login-mobile-brand b{color:var(--gold)}
+@media (max-width:900px){.login-mobile-brand{display:flex}}

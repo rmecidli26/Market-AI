@@ -100,7 +100,7 @@ Məhsul importunda (`products`) `image_url` sütunu var: məhsulun şəklinə ht
 
 ## Giriş səhifəsinin şəkli
 
-Giriş formasının yanında şəkil göstərilir. Varsayılan olaraq çəkilmiş biznes şəkli (şəhər silueti, analitika paneli, artım qrafiki) çıxır. Öz real fotonuzu qoymaq üçün şəkli `apps/console/public/login-hero.jpg` adı ilə əlavə edin (təklif olunan ölçü 1200×880, yatay). Fayl varsa avtomatik o göstərilir, yoxdursa rəsm qalır. Şəkil üçün öz çəkdiyiniz və ya istifadə hüququ olan foto seçin.
+Giriş səhifəsinin sol tərəfi şəkilsizdir (loqo + şüar), ona görə dərhal açılır. Loqo `apps/console/src/components/icons.tsx` faylındadır, favicon `apps/console/src/app/icon.svg`.
 
 ## Məhsul şəkilləri (linklə, yaddaş işlətmədən)
 

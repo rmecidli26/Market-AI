@@ -1,5 +1,5 @@
 /**
- * Color themes. The first three are the light "cream" designs from the user's dashboard mockups
+ * Color themes. The first one is the Market AI brand theme (navy + green, from the logo); the next two are the light "cream" designs from the user's dashboard mockups
  * (dark sidebar, warm light content, gold accent); the other ten are the dark glass themes from
  * docs/design/theme-mockups.png. Slugs match the database (users.theme, migration 0013).
  *
@@ -28,16 +28,16 @@ export interface Theme {
 export const THEMES: Theme[] = [
   {
     slug: 'navy-gold',
-    name: 'Navy Gold',
-    az: 'Tünd göy və qızılı',
+    name: 'Market AI',
+    az: 'Market AI: tünd göy və yaşıl',
     mode: 'light',
-    sb1: '#0d2341',
-    sb2: '#071629',
-    bg1: '#f7f1e8',
-    bg2: '#efe4d3',
-    primary: '#0f2747',
-    gold: '#d6a462',
-    chart: ['#0f2747', '#e1bf8e', '#2f6db3', '#8a94a3'],
+    sb1: '#0b1f3a',
+    sb2: '#071529',
+    bg1: '#f3f7f5',
+    bg2: '#e4eee9',
+    primary: '#0b1f3a',
+    gold: '#22c55e',
+    chart: ['#0b1f3a', '#22c55e', '#2f6db3', '#8a94a3'],
   },
   {
     slug: 'forest-cream',

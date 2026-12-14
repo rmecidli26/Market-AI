@@ -1,9 +1,7 @@
 'use client';
-import { LoginArt } from '@/components/login-art';
 import { use, useEffect, useState } from 'react';
 import { PasswordInput } from '@/components/password-input';
 import { Icon, Logo } from '@/components/icons';
-import { Motion } from '@/components/motion';
 import { api, ApiError, errorText } from '@/lib/api';
 import { isLocale, LOCALES, translate, type Locale, type TKey } from '@/lib/i18n';
 
@@ -30,18 +28,36 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
   const [firstPassword, setFirstPassword] = useState(false);
   const [resetPw, setResetPw] = useState(false);
 
-  // null = still asking the server which sign-in it uses (a sleeping free server can take a minute).
+  // The form is usable at once: password + code is assumed until the server says otherwise (a sleeping free
+  // server can take a minute to answer). The last known answer is cached so the form does not change shape.
   // email_otp = email + emailed code (no password); password_otp = password + code; open = no code (demo).
-  const [mode, setMode] = useState<LoginMode | null>(null);
+  const [mode, setMode] = useState<LoginMode>('password_otp');
+  const [waking, setWaking] = useState(true);
   useEffect(() => {
     let stop = false;
+    try {
+      const m = localStorage.getItem('ma-login-mode');
+      if (m === 'email_otp' || m === 'password_otp' || m === 'open') setMode(m);
+    } catch {
+      /* private mode */
+    }
     const ask = (tries: number) =>
       api<{ openLogin: boolean; mode?: LoginMode }>('/auth/config')
-        .then((c) => !stop && setMode(c.mode ?? (c.openLogin ? 'open' : 'password_otp')))
+        .then((c) => {
+          if (stop) return;
+          const m: LoginMode = c.mode ?? (c.openLogin ? 'open' : 'password_otp');
+          setMode(m);
+          setWaking(false);
+          try {
+            localStorage.setItem('ma-login-mode', m);
+          } catch {
+            /* private mode */
+          }
+        })
         .catch(() => {
           if (stop) return;
           if (tries > 0) setTimeout(() => ask(tries - 1), 4000);
-          else setMode('password_otp');
+          else setWaking(false);
         });
     ask(30);
     return () => {
@@ -126,24 +142,26 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
 
   return (
     <div className="auth-wrap">
-      <Motion />
-      <div className="auth-hero">
-        <div className="big">
-          <span style={{ color: 'var(--accent)' }}>
-            <Logo size={64} />
-          </span>
-          <span>
-            MARKET <b>AI</b>
-          </span>
+      <aside className="auth-hero">
+        <div className="ah-brand">
+          <Logo size={72} />
+          <div className="ah-name">
+            Market <b>AI</b>
+          </div>
         </div>
-        <div className="muted" style={{ fontSize: 18 }}>
-          {t('app.tagline')}
+        <div className="ah-body">
+          <h2 className="login-slogan">{t('app.slogan')}</h2>
+          <p className="ah-tag">{t('app.tagline')}</p>
         </div>
-        <LoginArt alt={t('app.tagline')} />
-        <div className="login-slogan">{t('app.slogan')}</div>
-      </div>
+      </aside>
       <div className="auth-panel">
-        <div className="card stack" style={{ maxWidth: 420 }}>
+        <div className="card stack login-card" style={{ maxWidth: 420 }}>
+          <div className="login-mobile-brand">
+            <Logo size={40} />
+            <span>
+              Market <b>AI</b>
+            </span>
+          </div>
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <h1>
               {step === 'otp'
@@ -184,11 +202,7 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
                   required
                 />
               </label>
-              {mode === null ? (
-                <div className="notice small row">
-                  <span className="spin" /> {t('auth.connecting')}
-                </div>
-              ) : mode === 'open' ? (
+              {mode === 'open' ? (
                 <div className="notice warn small">{t('auth.openLogin')}</div>
               ) : mode === 'email_otp' ? (
                 <div className="notice small">{t('auth.emailOtp')}</div>
@@ -210,9 +224,14 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
                   {t('auth.forgot')}
                 </button>
               )}
-              <button className="btn primary" disabled={busy || mode === null}>
+              <button className="btn primary" disabled={busy}>
                 {busy ? <span className="spin" /> : mode === 'email_otp' ? t('auth.sendCode') : t('auth.continue')}
               </button>
+              {busy && waking && (
+                <div className="small faint row">
+                  <span className="spin" /> {t('auth.connecting')}
+                </div>
+              )}
               <div className="small faint row">
                 <Icon name="shield" size={14} /> {t('auth.secure')}
               </div>

@@ -89,35 +89,38 @@ export function Icon({
   );
 }
 
-/** Market AI mark: a shopping cart carrying an "AI brain" with circuit nodes, in gold. */
-export function Logo({ size = 28 }: { size?: number }) {
+/**
+ * Market AI mark: a price-tag shaped tile (the dot is the tag hole), a green timer ring (expiry date), the
+ * AI spark in its center, and a faint calligraphic alif behind them. Colors are fixed on purpose so the mark
+ * looks the same in every theme, in print and in the PDF journal.
+ */
+const ALIF = 'M3.6 0L0 5.3L1.3 8.7C1.6 20 1.8 30 2.2 40C2.6 52 2.8 64 2 79.9C4.5 76 5.9 70 6.2 62C6.5 50 5.8 30 5 16.5L8.1 20.2L8.6 20.2L8 15.3Z';
+export function Logo({ size = 28, className }: { size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden>
-      <defs>
-        <linearGradient id="ma-gold" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#f6dcaa" />
-          <stop offset="0.55" stopColor="#d8a65c" />
-          <stop offset="1" stopColor="#b07a33" />
-        </linearGradient>
-      </defs>
-      <g stroke="url(#ma-gold)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 13h7l6.5 29h33l5.5-19" />
-        <path d="M16.5 42l-2 6h36" />
-        <circle cx="21" cy="55" r="4" />
-        <circle cx="44" cy="55" r="4" />
-        <path d="M33 5c-4-2.6-10-.6-10 4.6-4 1-5.2 6-2.4 8.6-2 3.6 1 8 5 7.4 1.6 3.4 5.6 3.8 7.4 1.4z" />
-        <path d="M33 5c4-2.6 10-.6 10 4.6 4 1 5.2 6 2.4 8.6 2 3.6-1 8-5 7.4-1.6 3.4-5.6 3.8-7.4 1.4z" />
-        <path d="M33 5v22" strokeWidth="2" />
-      </g>
-      <g stroke="url(#ma-gold)" strokeWidth="1.6" strokeLinecap="round">
-        <path d="M26.5 12h4M28 18h5M37 11h-2.5v5M39 20h-6" />
-      </g>
-      <g fill="url(#ma-gold)">
-        <circle cx="26" cy="12" r="1.7" />
-        <circle cx="27.5" cy="18" r="1.7" />
-        <circle cx="39.5" cy="11" r="1.7" />
-        <circle cx="39.5" cy="20" r="1.7" />
-      </g>
+    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden className={className}>
+      <rect x="2" y="2" width="60" height="60" rx="17" fill="#0b1f3a" stroke="rgba(255,255,255,0.16)" />
+      <path
+        d={ALIF}
+        transform="translate(29.2 6) scale(0.651)"
+        fill="#38bdf8"
+        fillOpacity="0.22"
+        stroke="#38bdf8"
+        strokeOpacity="0.22"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <circle
+        cx="32"
+        cy="34"
+        r="17"
+        stroke="#22c55e"
+        strokeWidth="5.5"
+        strokeLinecap="round"
+        strokeDasharray="80.1 26.7"
+        transform="rotate(8 32 34)"
+      />
+      <path d="M32 25.5L34.55 31.45L40.5 34L34.55 36.55L32 42.5L29.45 36.55L23.5 34L29.45 31.45Z" fill="#fff" />
+      <circle cx="50" cy="14" r="3.6" fill="#fff" />
     </svg>
   );
 }

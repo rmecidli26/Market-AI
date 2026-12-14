@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon } from './icons';
+import { Icon, Logo } from './icons';
 import { CoverArt, coverBackground, PortraitHero, type CoverHero, type CoverKey } from './journal-covers';
 import { PhotoOrArt } from './product-image';
 import { useSession } from './session';
@@ -77,11 +77,12 @@ function Price({ v }: { v: number | string }) {
 function Head({ meta, title }: { meta: JMeta; title: string }) {
   return (
     <div className="jhead">
-      <div>
-        <div className="jbrand">
-          <span className="jlogo">M</span> Market AI
+      <div className="jhl">
+        <Logo className="jlogo xl" size={64} />
+        <div>
+          <div className="jbrand">Market AI</div>
+          <div className="jtitle">{title}</div>
         </div>
-        <div className="jtitle">{title}</div>
       </div>
       <div className="jdate">{meta.date}</div>
     </div>
@@ -98,7 +99,7 @@ export function JPage({ data, meta }: { data: JPageData; meta: JMeta }) {
       <div className={`jpage jcover cv-${kind}`} style={{ background: coverBackground(kind, meta.hue, meta.photo) }}>
         <CoverArt kind={kind} hue={meta.hue} />
         <div className="jbrand big">
-          <span className="jlogo">M</span> Market AI
+          <Logo className="jlogo" size={64} /> Market AI
         </div>
         <div className="jbig">{meta.title ?? (own ? t(`j.cv.${kind}.title` as any) : t('j.coverTitle'))}</div>
         <div className="jcoversub">{meta.sub ?? (own ? t(`j.cv.${kind}.sub` as any) : t('j.coverSub'))}</div>
@@ -116,7 +117,7 @@ export function JPage({ data, meta }: { data: JPageData; meta: JMeta }) {
       <div className={`jpage jcover jbackcover cv-${kind}`} style={{ background: coverBackground(kind, meta.hue, meta.photo) }}>
         <CoverArt kind={kind} hue={meta.hue} />
         <div className="jbrand big">
-          <span className="jlogo">M</span> Market AI
+          <Logo className="jlogo" size={64} /> Market AI
         </div>
         <div className="jcoversub" style={{ marginTop: '6cqw' }}>{t('j.note')}</div>
         <div className="jstore">{meta.store}</div>
