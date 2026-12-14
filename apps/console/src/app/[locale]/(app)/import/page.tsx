@@ -45,6 +45,49 @@ export default function ImportPage() {
       setBusy(false);
     }
   };
+  /** One click: check the file and, when every row is valid, write it to the database straight away. */
+  const saveNow = async () => {
+    if (!file) return;
+    setBusy(true);
+    setErr(null);
+    setResult(null);
+    try {
+      const p: any = await api('/import/preview', {
+        body: { fileName: file.name, format: format(file), kind, content: await fileToBase64(file) },
+      });
+      if (p.invalid === 0 && p.valid > 0) {
+        setPreview(null);
+        setResult(await api(`/import/jobs/${p.jobId}/commit`, { body: {} }));
+        jobs.reload();
+        toast(t('im.saved'));
+      } else {
+        setPreview(p);
+        if (p.invalid > 0) setErr(t('im.hasErrors'));
+      }
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const [clearScope, setClearScope] = useState<'all' | 'sales'>('all');
+  const [clearWord, setClearWord] = useState('');
+  const clearData = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await api('/import/clear-data', { body: { scope: clearScope, confirm: clearWord } });
+      setClearWord('');
+      setPreview(null);
+      setResult(null);
+      jobs.reload();
+      toast(t('im.clearDone'));
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const commit = async () => {
     setBusy(true);
     try {
@@ -92,12 +135,15 @@ export default function ImportPage() {
                 />
               </Field>
               <div className="row">
+                <button className="btn primary" disabled={!file || busy} onClick={saveNow}>
+                  {busy ? <span className="spin" /> : <Icon name="upload" size={16} />} {t('im.saveNow')}
+                </button>
                 <button className="btn" disabled={!file || busy} onClick={check}>
                   {busy && !preview ? <span className="spin" /> : <Icon name="search" size={16} />}{' '}
                   {t('im.preview')}
                 </button>
                 {preview && preview.valid > 0 && (
-                  <button className="btn primary" disabled={busy} onClick={commit}>
+                  <button className="btn" disabled={busy} onClick={commit}>
                     <Icon name="upload" size={16} /> {t('im.commit')} ({preview.valid})
                   </button>
                 )}
@@ -105,6 +151,7 @@ export default function ImportPage() {
               {err && <div className="notice bad">{err}</div>}
               {result && (
                 <div className="notice ok">
+                  {t('im.saved')}{' '}
                   {t('im.result', {
                     a: result.applied,
                     h: result.held,
@@ -180,6 +227,32 @@ export default function ImportPage() {
               )}
             </div>
           </Card>
+          {can('company.manage') && (
+            <Card title={t('im.clearTitle')}>
+              <div className="stack">
+                <div className="notice warn small">{t('im.clearInfo')}</div>
+                <label className="row" style={{ gap: 8 }}>
+                  <input type="radio" checked={clearScope === 'all'} onChange={() => setClearScope('all')} />
+                  <span>{t('im.clearAll')}</span>
+                </label>
+                <label className="row" style={{ gap: 8 }}>
+                  <input type="radio" checked={clearScope === 'sales'} onChange={() => setClearScope('sales')} />
+                  <span>{t('im.clearSales')}</span>
+                </label>
+                <Field label={t('im.clearType')}>
+                  <input value={clearWord} onChange={(e) => setClearWord(e.target.value)} autoComplete="off" />
+                </Field>
+                <button
+                  className="btn"
+                  style={{ color: 'var(--bad)' }}
+                  disabled={busy || clearWord.trim().toLocaleUpperCase('az').replace(/İ/g, 'I') !== 'SIL'}
+                  onClick={clearData}
+                >
+                  <Icon name="x" size={16} /> {t('im.clearTitle')}
+                </button>
+              </div>
+            </Card>
+          )}
           <Card title={t('im.templates')}>
             <div className="stack">
               {KINDS.map((k) => (

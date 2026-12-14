@@ -1,6 +1,6 @@
 /**
  * Offline demo mode: the console runs without the API and without a database.
- * Every /api/v1 request is answered in the browser from demo-data.json, a snapshot of the DEMO company
+ * Every /api/v1 request is answered in the browser from public/demo-data.json, a snapshot of the DEMO company
  * taken from a running system. Changes (save, approve, …) are accepted but not stored.
  * Turned on only when the app is started with NEXT_PUBLIC_OFFLINE_DEMO=1 (`pnpm demo`).
  */
@@ -8,7 +8,9 @@ export const OFFLINE_DEMO = process.env.NEXT_PUBLIC_OFFLINE_DEMO === '1';
 
 type Data = Record<string, any>;
 let data: Promise<Data> | null = null;
-const load = () => (data ??= import('./demo-data.json').then((m) => (m.default ?? m) as Data));
+// The 7 MB snapshot lives in public/ and is fetched only in offline demo mode, so it is not part of the build
+// (before, it made the Render build and server start slow and memory hungry).
+const load = () => (data ??= fetch('/demo-data.json').then((r) => r.json() as Promise<Data>));
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 

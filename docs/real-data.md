@@ -59,6 +59,12 @@ Yükləmə toplu (bulk) yazır, ona görə Neon-a da təxminən bir dəqiqəyə 
 
 Fayl əvvəlcə yoxlanılır (səhv sətirlər göstərilir), "Təsdiqlə" düyməsindən sonra bazaya yazılır. Sistem Neon-a qoşulubsa, məlumat birbaşa Neon-a düşür, ayrıca bir şey etmək lazım deyil. SQL faylı icra olunmur: yalnız `INSERT INTO products|batches|sales|prices (...) VALUES (...)` sətirləri məlumat kimi oxunur.
 
+## Demo məlumatı silmək, öz məlumatını yükləmək
+
+**Məhsullar → Import / Export** səhifəsində (yalnız `company.manage` icazəsi olan admin üçün) **Məlumatları sil** kartı var. İki seçim: *hamısını sil* (məhsul, stok və stok jurnalı, satış, qiymət, AI təklifləri, kampaniya, transfer, təsdiq sorğuları) və ya *yalnız satış tarixçəsi*. İstifadəçilər, filiallar, parollar, parametrlər və audit jurnalı qalır. Təsdiq üçün `SIL` yazmaq lazımdır, əməliyyat bir tranzaksiyadadır və audit jurnalına `data.cleared` yazılır. Geri qaytarmaq olmur. Baza boş olanda Dashboard boş vəziyyət göstərir (uydurma rəqəm yoxdur) və «Məlumat yüklə» düyməsi çıxır.
+
+**Yüklə və bazaya yaz** düyməsi faylı yoxlayır və bütün sətirlər düzgündürsə dərhal bazaya yazır. Xətalı sətir varsa heç nə yazılmır, xətalar göstərilir və düzgün sətirləri «Təsdiqlə və yüklə» ilə yazmaq olar. «Yoxla» düyməsi əvvəlki kimi heç nəyi dəyişmir.
+
 ## Satış yüklə (kassa sistemi olmadan)
 
 Kassa (POS) qoşulmayıbsa, satışlar **Məhsullar → Satış yüklə** səhifəsindən CSV və ya Excel ilə gəlir:

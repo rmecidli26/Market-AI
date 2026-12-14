@@ -10,7 +10,7 @@ pnpm demo
 ```
 
 Sonra brauzerdə http://localhost:3000 açın. Giriş tələb olunmur. Məlumat nümunədir
-(`apps/console/src/lib/demo-data.json`), dəyişikliklər saxlanmır. Tam sistem üçün aşağıdakı quraşdırmaya baxın.
+(`apps/console/public/demo-data.json`), dəyişikliklər saxlanmır. Tam sistem üçün aşağıdakı quraşdırmaya baxın.
 
 
 Intelligent retail optimisation and smart discount management for supermarket chains: batch-level

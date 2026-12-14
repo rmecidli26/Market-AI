@@ -178,8 +178,27 @@ export default function Dashboard() {
     }
   };
 
+  // An empty database (nothing sold, no stock, no offers) shows an honest empty state, never invented numbers.
+  const dbEmpty =
+    Number(k.revenue) === 0 &&
+    Number(data.stock.units) === 0 &&
+    data.top.length === 0 &&
+    data.nearExpiry.length === 0 &&
+    data.proposalsTrend.now === 0 &&
+    data.proposalsTrend.open === 0;
+
   return (
     <div className="grid">
+      {dbEmpty && (
+        <div className="notice row" style={{ justifyContent: 'space-between', gap: 12 }}>
+          <span>{t('dash.emptyDb')}</span>
+          {can('catalog.edit') && (
+            <a className="btn primary sm" href={href('/import')}>
+              <Icon name="upload" size={14} /> {t('dash.emptyGo')}
+            </a>
+          )}
+        </div>
+      )}
       {me.scope !== 'branch' && (
         <div className="row" style={{ justifyContent: 'space-between', marginTop: -6 }}>
           <div className="muted">

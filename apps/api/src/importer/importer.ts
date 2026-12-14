@@ -255,6 +255,54 @@ export class ImportService {
     return result;
   }
 
+  /**
+   * Deletes the company's business data for good, so a real market can start from an empty database
+   * (for example after the DEMO data was loaded). Users, branches, roles, settings and the audit log stay.
+   *   scope 'sales': only the sales history (charts and forecasts become empty);
+   *   scope 'all':   catalog, stock and its movements, sales, prices, AI proposals, campaigns, transfers, approvals.
+   * The stock ledger is append-only except for this purge (same narrow exception as expired-batch purge, migration 0020):
+   * the deleting transaction sets app.purging_batches. Everything runs in one transaction and one audit record keeps the counts.
+   */
+  clearData(u: AuthUser, scope: 'sales' | 'all') {
+    if (!u.permissions.has('company.manage')) throw new BadRequestException('Deleting data needs company.manage');
+    return this.db.tx(u, async (c) => {
+      const counts: Record<string, number> = {};
+      const del = async (table: string, where = 'TRUE') => {
+        const r = await c.query(`DELETE FROM ${table} WHERE company_id = $1 AND ${where}`, [u.companyId]);
+        counts[table] = r.rowCount ?? 0;
+      };
+      await c.query(`SELECT set_config('app.purging_batches', 'on', true)`);
+      if (scope === 'sales') {
+        await del('sales_history');
+      } else {
+        // Children first. Alerts only point at approvals, so the link is cleared, the alerts stay.
+        await c.query(`UPDATE security_alerts SET approval_id = NULL WHERE company_id = $1 AND approval_id IS NOT NULL`, [u.companyId]);
+        await del('approval_requests');
+        await del('campaign_items');
+        await del('discount_campaigns');
+        await del('discount_proposals');
+        await del('stock_transfer_requests');
+        await del('stock_movements');
+        await del('sales_history');
+        await del('branch_inventory');
+        await del('product_batches');
+        await del('price_history');
+        await del('cost_history');
+        await del('product_barcodes');
+        await del('product_variants');
+        await del('products');
+        await del('product_groups');
+        await del('ai_engine_configs', 'category_id IS NOT NULL');
+        await del('categories');
+        await del('brands');
+        await del('suppliers');
+        await del('import_jobs');
+      }
+      await this.audit.record(c, { companyId: u.companyId, actorUserId: u.id, action: 'data.cleared', entityType: 'company', entityId: u.companyId, metadata: { scope, counts } });
+      return { scope, counts };
+    });
+  }
+
   jobs(u: AuthUser) {
     return this.db.tx(u, (c) => rows(c, `SELECT j.id, j.file_name, j.format, j.status, j.summary - 'rows' AS summary, jsonb_array_length(j.errors) AS error_count, j.created_at, j.committed_at, us.full_name AS created_name
                                          FROM import_jobs j LEFT JOIN users us ON us.id = j.created_by ORDER BY j.created_at DESC LIMIT 50`));
@@ -315,6 +363,16 @@ export class ImportController {
   @HttpCode(200)
   commit(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.svc.commit(u, id);
+  }
+
+  @Post('clear-data')
+  @HttpCode(200)
+  @RequirePermissions('company.manage')
+  clearData(@CurrentUser() u: AuthUser, @Body() body: unknown) {
+    const b = parse(z.object({ scope: z.enum(['sales', 'all']), confirm: z.string().max(20) }), body);
+    // The user types the word SIL (any case, with or without the dotted İ) so a stray click never deletes data.
+    if (b.confirm.trim().toLocaleUpperCase('az').replace(/İ/g, 'I') !== 'SIL') throw new BadRequestException('Type SIL to confirm');
+    return this.svc.clearData(u, b.scope);
   }
 
   @Get('jobs')
