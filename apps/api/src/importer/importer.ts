@@ -42,6 +42,13 @@ export class ImportService {
       if (r.barcode) return one(c, `SELECT v.id, v.full_name FROM product_barcodes b JOIN product_variants v ON v.id = b.variant_id WHERE b.barcode = $1 AND v.deleted_at IS NULL`, [String(r.barcode).trim()]);
       return undefined;
     };
+    // Tells a product that was never imported from one that was deleted (those are restored on the "Deleted items" page).
+    const missingVariant = async (r: Row) => {
+      const gone = r.sku ? await one(c, `SELECT 1 FROM product_variants WHERE sku = $1 AND deleted_at IS NOT NULL`, [String(r.sku).trim()]) : undefined;
+      return gone
+        ? `Product ${String(r.sku).trim()} was deleted. Restore it on the "Deleted items" page (or import it again in the products file) first.`
+        : `Product not found (sku ${r.sku ?? '-'}, barcode ${r.barcode ?? '-'}). Import products first.`;
+    };
     // A branch chosen on the import page applies to the whole file; the branch_code column then becomes optional.
     const required = TEMPLATES[kind].required.filter((k) => !(forced && k === 'branch_code'));
     const branchOf = (r: Row): string | null => {
@@ -102,7 +109,7 @@ export class ImportService {
         } else if (kind === 'prices') {
           const branchId = branchOf(r);
           const v = await variantBy(r);
-          if (!v) throw new Error(`Product not found (sku ${r.sku ?? '-'}, barcode ${r.barcode ?? '-'}). Import products first.`);
+          if (!v) throw new Error(await missingVariant(r));
           const validFrom = toIsoDate(r.valid_from);
           if (!validFrom) throw new Error('valid_from is not a date');
           if (validFrom > todayBaku()) throw new Error('valid_from is in the future');
@@ -114,7 +121,7 @@ export class ImportService {
           if (!branchId) throw new Error('branch_code is required (or choose a branch on the import page)');
           if (u.scope === 'branch' && branchId !== u.branchId) throw new Error('Not your branch');
           const v = await variantBy(r);
-          if (!v) throw new Error(`Product not found (sku ${r.sku ?? '-'}, barcode ${r.barcode ?? '-'}). Import products first.`);
+          if (!v) throw new Error(await missingVariant(r));
           const qty = Number(r.quantity);
           if (!Number.isInteger(qty) || qty < 0) throw new Error('quantity must be a whole number ≥ 0');
           if (kind === 'batches') {

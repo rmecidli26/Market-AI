@@ -138,6 +138,7 @@ export function Shell({ children }: { children: ReactNode }) {
         { path: '/products', label: 'nav.catalog', perm: ['catalog.view'] },
         { path: '/sales', label: 'nav.sales', perm: ['integration.manage'] },
         { path: '/import', label: 'nav.import', any: ['catalog.edit', 'batch.edit'] },
+        { path: '/deleted', label: 'nav.deleted', perm: ['catalog.delete'] },
       ],
     },
     {
@@ -372,6 +373,7 @@ function Topbar() {
     ['nav.inventory', '/inventory'],
     ['nav.expiry', '/expiry'],
     ['nav.expired', '/expired'],
+    ['nav.deleted', '/deleted'],
     ['nav.discounts', '/discounts'],
     ['nav.simulator', '/simulator'],
     ['nav.campaigns', '/campaigns'],

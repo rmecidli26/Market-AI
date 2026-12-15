@@ -38,7 +38,7 @@ const PRODUCTS: { group: [string, string]; brand: string; category: [string, num
 ];
 
 /**
- * Inserts clearly labelled DEMO data (is_demo = true, names prefixed "DEMO", sales source 'demo').
+ * Inserts clearly labelled DEMO data (is_demo = true, company code DEMO, employees on @demo.market-ai.test, sales source 'demo').
  * It is not real business data and must never be loaded into a production tenant.
  * Idempotent for the company, branches and users; the catalog, stock and sales are created once.
  */
@@ -120,6 +120,7 @@ export async function seedDemo(pool: Pool, opts: { password?: string; catalog?: 
           await c.query(`INSERT INTO branch_inventory (company_id, branch_id, variant_id, min_stock, shelf_location) VALUES ($1, $2, $3, $4, $5)`, [companyId, bid, v, Math.round(p.perDay * 2), `R${1 + (idx % 6)}-${1 + (idx % 4)}`]);
           const f = branchFactor[code] ?? 1;
           // 90 days of sales with a weekly pattern; two short promo windows give real price variation.
+          const sl = { d: [] as string[], q: [] as number[], p: [] as number[], disc: [] as number[] };
           for (let k = 90; k >= 1; k--) {
             const d = day(-k);
             const wd = new Date(d).getUTCDay();
@@ -129,8 +130,19 @@ export async function seedDemo(pool: Pool, opts: { password?: string; catalog?: 
             const lift = promo ? Math.pow(0.85, -2) : 1;
             const q = Math.max(0, Math.round(p.perDay * f * weekly * lift * (0.75 + r() * 0.5)));
             if (q === 0) continue;
-            await c.query(`INSERT INTO sales_history (company_id, branch_id, variant_id, sold_on, quantity, unit_price, revenue, discount, source) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'demo')`, [companyId, bid, v, d, q, price, q * price, promo ? q * (p.price - price) : 0]);
-            sales++;
+            sl.d.push(d);
+            sl.q.push(q);
+            sl.p.push(price);
+            sl.disc.push(promo ? q * (p.price - price) : 0);
+          }
+          // One statement per product and branch instead of one per day: far fewer round trips to a remote server.
+          if (sl.q.length) {
+            await c.query(
+              `INSERT INTO sales_history (company_id, branch_id, variant_id, sold_on, quantity, unit_price, revenue, discount, source)
+               SELECT $1, $2, $3, d, q, p, q * p, disc, 'demo' FROM unnest($4::date[], $5::int[], $6::bigint[], $7::bigint[]) AS x(d, q, p, disc)`,
+              [companyId, bid, v, sl.d, sl.q, sl.p, sl.disc],
+            );
+            sales += sl.q.length;
           }
           // Stock: one near-expiry batch (sometimes overstocked), one fresh batch.
           const nearDays = Math.min(p.shelf - 1, [1, 2, 4, 6, 9][Math.floor(r() * 5)]!);

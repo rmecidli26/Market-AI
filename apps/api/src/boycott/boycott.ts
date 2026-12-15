@@ -57,10 +57,10 @@ export class BoycottService {
       await c.query(`INSERT INTO company_settings (company_id) VALUES ($1) ON CONFLICT DO NOTHING`, [u.companyId]);
       const s = await one(c, `SELECT boycott_filter AS enabled FROM company_settings WHERE company_id = $1`, [u.companyId]);
       const brands = await rows(c, `SELECT id, pattern, label, source, active, created_at FROM boycott_brands ORDER BY lower(pattern)`);
-      const hidden = await one(c, `SELECT count(*)::int AS n FROM boycott_hidden_variants`);
+      const hidden = await one(c, `SELECT count(*)::int AS n FROM boycott_hidden_variants WHERE reason = 'boycott'`);
       const matches = await rows(
         c,
-        `SELECT v.full_name, v.sku FROM boycott_hidden_variants h JOIN product_variants v ON v.id = h.variant_id ORDER BY v.full_name LIMIT 40`,
+        `SELECT v.full_name, v.sku FROM boycott_hidden_variants h JOIN product_variants v ON v.id = h.variant_id WHERE h.reason = 'boycott' ORDER BY v.full_name LIMIT 40`,
       );
       const have = new Set(brands.map((b: any) => String(b.pattern).trim().toLowerCase()));
       return {
@@ -78,7 +78,7 @@ export class BoycottService {
       await c.query(`INSERT INTO company_settings (company_id) VALUES ($1) ON CONFLICT DO NOTHING`, [u.companyId]);
       await c.query(`UPDATE company_settings SET boycott_filter = $2, updated_at = now() WHERE company_id = $1`, [u.companyId, enabled]);
       await this.refresh(c, u.companyId!);
-      const n = await one(c, `SELECT count(*)::int AS n FROM boycott_hidden_variants`);
+      const n = await one(c, `SELECT count(*)::int AS n FROM boycott_hidden_variants WHERE reason = 'boycott'`);
       await this.audit.record(c, { companyId: u.companyId, actorUserId: u.id, action: enabled ? 'boycott.enabled' : 'boycott.disabled', entityType: 'company', entityId: u.companyId, metadata: { hidden: n?.n ?? 0 } });
       return { enabled, hidden: n?.n ?? 0 };
     });
@@ -112,6 +112,34 @@ export class BoycottService {
       await this.refresh(c, u.companyId!);
       await this.audit.record(c, { companyId: u.companyId, actorUserId: u.id, action: 'boycott.brand_removed', entityType: 'boycott_brand', entityId: id, metadata: { pattern: r.pattern } });
       return { ok: true };
+    });
+  }
+
+  /**
+   * The one-click button in Settings. On: every ready-made list is added (entries already on the list, even switched
+   * off, are left as they are) and the filter is turned on, so Coca-Cola and the other listed products leave all screens
+   * at once. Off: the filter is turned off and everything is visible again. Nothing is ever deleted from the database.
+   */
+  quick(u: AuthUser, on: boolean) {
+    return this.db.tx(u, async (c) => {
+      let added = 0;
+      if (on) {
+        for (const pack of PACKS) {
+          for (const i of pack.items) {
+            const r = await c.query(
+              `INSERT INTO boycott_brands (company_id, pattern, label, source, created_by) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`,
+              [u.companyId, i.pattern, i.label, pack.label, u.id],
+            );
+            added += r.rowCount ?? 0;
+          }
+        }
+      }
+      await c.query(`INSERT INTO company_settings (company_id) VALUES ($1) ON CONFLICT DO NOTHING`, [u.companyId]);
+      await c.query(`UPDATE company_settings SET boycott_filter = $2, updated_at = now() WHERE company_id = $1`, [u.companyId, on]);
+      await this.refresh(c, u.companyId!);
+      const n = await one(c, `SELECT count(*)::int AS n FROM boycott_hidden_variants WHERE reason = 'boycott'`);
+      await this.audit.record(c, { companyId: u.companyId, actorUserId: u.id, action: on ? 'boycott.quick_on' : 'boycott.quick_off', entityType: 'company', entityId: u.companyId, metadata: { added, hidden: n?.n ?? 0 } });
+      return { enabled: on, hidden: n?.n ?? 0, added };
     });
   }
 
@@ -163,6 +191,12 @@ export class BoycottController {
   @Delete('brands/:id')
   remove(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.svc.removeBrand(u, id);
+  }
+
+  @Post('quick')
+  @HttpCode(200)
+  quick(@CurrentUser() u: AuthUser, @Body() body: unknown) {
+    return this.svc.quick(u, parse(z.object({ on: z.boolean() }), body).on);
   }
 
   @Post('packs/:id')

@@ -157,6 +157,15 @@ Partiyalar, satışlar və qiymətlər filiala aiddir. Import və Satış yükl�
 
 Miqrasiya 0023 `sellable_batches` görünüşünü dəyişir: silinmiş (kataloqdan çıxarılmış) məhsulun partiyaları stokda, dashboard-da, AI-da və jurnalda görünmür. Məhsul silinəndə onun açıq endirim təklifləri də bağlanır, köhnələr miqrasiya ilə bir dəfə bağlanır. Bütün məlumatı silmək üçün İdxal səhifəsindəki «Məlumatları sil» və ya `pnpm db:clear` işlədilir.
 
+### Silinmişlər səhifəsi (sol menyu → Məhsullar → «Silinmişlər», miqrasiya 0025)
+
+- Məhsulu silən kimi o, **bütün oxu sorğularından bazanın özündə gizlənir**: məhsul siyahısı, stok, vaxtı bitənlər, AI təklifləri, jurnal, dashboard, analitika (satış rəqəmləri daxil), transfer və kampaniyalar. Bu, boykot filtrinin işlədiyi eyni mexanizmdir (`boycott_hidden_variants`, `reason = 'deleted'`), buna görə yeni yazılan sorğu da avtomatik əhatə olunur, hər sorğuya ayrıca filtr yazmaq lazım deyil. Bazadan heç nə silinmir.
+- **Silinmişlər** səhifəsi (icazə: `catalog.delete`) silinmiş məhsulları göstərir: ad, SKU, qiymət, **kim silib, nə vaxt**, satış tarixçəsi. Axtarış, tək-tək və ya seçilmişləri / hamısını **bərpa et**. Bərpa edilən məhsul və onun satış tarixçəsi hər yerdə yenidən görünür. Stok və AI təklifləri öz-özünə qayıtmır: stok yeni partiya ilə, təkliflər növbəti AI analizi ilə yaranır. Hər bərpa audit jurnalına yazılır (`catalog.variant_restored`).
+- Silinmiş məhsulun satış tarixçəsi silinmə müddətində dashboard və analitika **cəmlərinə daxil olmur**; bərpa edəndə cəmlərə qayıdır.
+- İdxal: silinmiş məhsulun SKU-su ilə **məhsullar faylı** yüklənərsə, məhsul avtomatik bərpa olunur. Satış/partiya/qiymət faylında isə silinmiş SKU üçün sətir aydın xəta verir («Product … was deleted. Restore it…»), çünki məlumat gizli məhsula yazılardı.
+- 0025-dən əvvəl silinmiş məhsullar miqrasiya ilə gizlədilir və «kim silib» audit jurnalından bərpa olunur.
+- Kataloq məhsulunu silmək üçün stok qalmamalıdır. Bütün məlumatı silmək üçün İdxal səhifəsindəki «Məlumatları sil» və ya `pnpm db:clear` işlədilir.
+
 ## İdxal: «Gözləyir»
 
 Yoxlanıb amma təsdiqlənməyən yükləmələr tarixçədə «Gözləyir» görünür. Orada **Təsdiqlə** (bazaya yazır) və **Ləğv et** (silir) düymələri var. Yazılandan sonra AI analizi avtomatik işləyir. «Yalnız yoxla» heç nə yazmır.
@@ -165,7 +174,9 @@ Yoxlanıb amma təsdiqlənməyən yükləmələr tarixçədə «Gözləyir» gö
 
 Öz kompüterinizdə (internet lazımdır) işlədin: `pnpm db:photos` hər şəkilsiz məhsul üçün Open Food Facts-də axtarır, tapılan **ad və linki göstərir**, heç nə yazmır. Siyahını oxuyun, düzgündürsə `pnpm db:photos --yes`. Ad 60%-dən az uyğun gələndə şəkil qoyulmur (yanlış məhsuldan şəkil olmasın). Şəkil kopyalanmır, yalnız link saxlanır. Bütün məhsulların şəkli tapılmayacaq: yerli/DEMO məhsulların çoxu Open Food Facts-də yoxdur, onlar çəkilmiş şəkillə qalır.
 
-## Boykot filtri (sol menyu → «Boykot filtri»)
+## Boykot filtri (Parametrlər düyməsi və sol menyu → «Boykot filtri»)
+
+- **Parametrlər → «Boykot məhsulları» düyməsi:** bir basışla hazır siyahılar (Coca-Cola və digərləri) əlavə olunur və filtr açılır, yəni bütün boykot məhsulları kənara qoyulur (stok, endirimlər, rəqəmlər və **jurnal**). Yenidən basanda hamısı qayıdır. Burada sətirlərin saxlandığı yer yenə həmin siyahıdır; tək-tək marka əlavə etmək/söndürmək üçün «Siyahını dəyiş» düyməsi tam səhifəyə aparır.
 
 - **Siyahı:** marka və ya söz yazırsınız (məs. `Fanta`); məhsulun markasında və ya adında həmin söz keçirsə (böyük/kiçik hərf fərqi yoxdur) o məhsul uyğun sayılır. İki hazır siyahı var (internetdən araşdırılıb, mənbələri kartda yazılıb): *Azərbaycan sosial şəbəkə çağırışı* (McDonald's, Burger King, Papa John's, Johnson & Johnson) və *BDS çağırış etdiyi ərzaq/məişət markaları* (Coca-Cola, Fanta, Sprite, Schweppes, SodaStream, Sabra, Osem, Ahava, Carrefour). Bunlar yalnız açıq çağırışların olduğunu göstərir, doğruluğunu sistem qiymətləndirmir; hər sözü söndürmək və ya silmək olar.
 - **Filtr açıq olanda:** uyğun məhsullar məhsul siyahısından, stokdan, vaxtı bitənlərdən, AI təkliflərindən, dashboard və analitika rəqəmlərindən (satış daxil), köçürmələrdən və **jurnaldan** çıxır. **Bazadan heç nə silinmir.** Filtri bağlayanda hamısı dərhal qayıdır.

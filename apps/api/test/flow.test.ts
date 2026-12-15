@@ -123,6 +123,56 @@ describe('expired stock is never sold', () => {
   });
 });
 
+describe('deleted products (recycle bin)', () => {
+  it('vanish from every read, are listed with who removed them, and return when restored', async () => {
+    const hq = await signIn('leyla.hasanova@demo.market-ai.test');
+    const victim = ((await hq.get('/api/v1/catalog/variants').expect(200)).body as { id: string; sku: string }[])[0]!;
+    // A product can only be removed when no stock is left anywhere.
+    await withTenant(db.pool, { platformAdmin: true }, (c) =>
+      c.query(`UPDATE product_batches SET quantity_on_hand = 0, status = 'written_off' WHERE variant_id = $1`, [victim.id]),
+    );
+    // What a GET request sees: the same context the API gives read requests (the product-hiding policies apply).
+    const salesSeenByReads = (hide: boolean) =>
+      withTenant(db.pool, { platformAdmin: true }, async () => 0).then(async () => {
+        const company = await withTenant(db.pool, { platformAdmin: true }, async (c) => (await c.query<{ company_id: string }>(`SELECT company_id FROM product_variants WHERE id = $1`, [victim.id])).rows[0]!.company_id);
+        return withTenant(db.pool, { companyId: company, hideBoycott: hide }, async (c) => (await c.query<{ n: number }>(`SELECT count(*)::int AS n FROM sales_history WHERE variant_id = $1`, [victim.id])).rows[0]!.n);
+      });
+    const before = await salesSeenByReads(true);
+    expect(before).toBeGreaterThan(0);
+
+    await hq.delete(`/api/v1/catalog/variants/${victim.id}`).expect(200);
+
+    // gone from the card, the list and the sales figures that every GET reads
+    await hq.get(`/api/v1/catalog/variants/${victim.id}`).expect(404);
+    const list = (await hq.get('/api/v1/catalog/variants').expect(200)).body as { id: string }[];
+    expect(list.some((v) => v.id === victim.id)).toBe(false);
+    expect(await salesSeenByReads(true)).toBe(0);
+    expect(await salesSeenByReads(false)).toBe(before); // still in the database, a write request sees it
+
+    // the bin lists it with who removed it
+    const bin = (await hq.get('/api/v1/catalog/deleted').expect(200)).body as { items: { id: string; sku: string; deleted_by_name: string; sales_rows: number }[]; total: number };
+    const row = bin.items.find((i) => i.id === victim.id);
+    expect(row?.sku).toBe(victim.sku);
+    expect(row?.deleted_by_name).toBe('Leyla Həsənova');
+    expect(row?.sales_rows).toBe(before);
+    expect(bin.total).toBeGreaterThan(0);
+    expect(((await hq.get(`/api/v1/catalog/deleted?q=${encodeURIComponent(victim.sku)}`).expect(200)).body as { items: unknown[] }).items.length).toBeGreaterThan(0);
+
+    // restore: back on every screen
+    const r = await hq.post('/api/v1/catalog/deleted/restore').send({ ids: [victim.id] }).expect(200);
+    expect(r.body.restored).toBe(1);
+    await hq.get(`/api/v1/catalog/variants/${victim.id}`).expect(200);
+    expect(await salesSeenByReads(true)).toBe(before);
+    expect(((await hq.get('/api/v1/catalog/deleted').expect(200)).body as { items: { id: string }[] }).items.some((i) => i.id === victim.id)).toBe(false);
+  });
+
+  it('is open only to people who may delete products', async () => {
+    const emp = await signIn('nigar.aliyeva@demo.market-ai.test');
+    await emp.get('/api/v1/catalog/deleted').expect(403);
+    await emp.post('/api/v1/catalog/deleted/restore').send({ ids: ['00000000-0000-4000-8000-000000000000'] }).expect(403);
+  });
+});
+
 describe('tenant isolation', () => {
   it('a second company sees none of the demo data', async () => {
     const other = await withTenant(db.pool, { platformAdmin: true }, async (c) => (await c.query(`INSERT INTO companies (code, name) VALUES ('OTHER', 'Other') RETURNING id`)).rows[0].id);

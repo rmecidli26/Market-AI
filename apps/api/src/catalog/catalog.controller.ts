@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   NotFoundException,
   Param,
   ParseUUIDPipe,
@@ -107,5 +108,19 @@ export class CatalogController {
   @RequirePermissions('catalog.delete')
   remove(@CurrentUser() u: AuthUser, @Param('id') id: string) {
     return this.svc.remove(u, id);
+  }
+
+  @Get('deleted')
+  @RequirePermissions('catalog.delete')
+  deleted(@CurrentUser() u: AuthUser, @Query('q') q?: string) {
+    return this.svc.deleted(u, { q });
+  }
+
+  @Post('deleted/restore')
+  @HttpCode(200)
+  @RequirePermissions('catalog.delete')
+  restore(@CurrentUser() u: AuthUser, @Body() body: unknown) {
+    const b = parse(z.object({ ids: z.array(z.string().uuid()).min(1).max(200) }), body);
+    return this.svc.restore(u, b.ids);
   }
 }

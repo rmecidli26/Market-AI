@@ -29,6 +29,19 @@ export async function createTestDb(): Promise<TestDb> {
     await admin.query(`CREATE ROLE ${APP_ROLE} LOGIN NOSUPERUSER NOCREATEROLE NOBYPASSRLS`);
   }
   await admin.query(`ALTER ROLE ${APP_ROLE} PASSWORD '${password}'`);
+  // Managed servers (Neon, RDS...) give the connecting role CREATEROLE but not
+  // membership in roles it creates, and CREATE DATABASE ... OWNER needs SET ROLE.
+  // PostgreSQL 16+ syntax first, the older plain GRANT as a fallback; a superuser
+  // does not need either, so failures here are not fatal.
+  try {
+    await admin.query(`GRANT ${APP_ROLE} TO CURRENT_USER WITH INHERIT TRUE, SET TRUE`);
+  } catch {
+    try {
+      await admin.query(`GRANT ${APP_ROLE} TO CURRENT_USER`);
+    } catch {
+      /* already a member or a superuser */
+    }
+  }
   await admin.query(`CREATE DATABASE ${name} OWNER ${APP_ROLE}`);
 
   const u = new URL(adminUrl);

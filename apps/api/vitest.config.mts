@@ -15,7 +15,8 @@ export default defineConfig({
     include: ['test/**/*.test.ts'],
     // Integration tests share one PostgreSQL server; each file gets its own database.
     fileParallelism: false,
-    testTimeout: 30_000,
-    hookTimeout: 60_000,
+    // A remote server (Neon, RDS) answers each query with network delay; the demo seed sends thousands of them.
+    testTimeout: 180_000,
+    hookTimeout: 180_000,
   },
 });

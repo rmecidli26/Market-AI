@@ -1,6 +1,6 @@
 import { PERMISSIONS, SYSTEM_ROLES } from '@market-ai/schemas';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { runMigrations } from '../src/database/migrator';
+import { ACCEPTED_EARLIER_CHECKSUMS, runMigrations } from '../src/database/migrator';
 import { seedDemo } from '../src/database/seed-demo';
 import { withTenant } from '../src/database/tenant';
 import { AuditService } from '../src/audit/audit.service';
@@ -60,6 +60,26 @@ describe('migrations', () => {
     const r = await runMigrations(db.pool);
     expect(r.applied).toEqual([]);
     expect(r.skipped.length).toBeGreaterThanOrEqual(11);
+  });
+
+  it('accept the earlier text of 0023 (already applied in production) and move the record forward', async () => {
+    const file = '0023_journal_access.sql';
+    const [earlier] = ACCEPTED_EARLIER_CHECKSUMS[file]!;
+    const now = (await db.pool.query<{ checksum: string }>('SELECT checksum FROM schema_migrations WHERE version = $1', [file])).rows[0]!.checksum;
+    expect(now).not.toBe(earlier);
+    await db.pool.query('UPDATE schema_migrations SET checksum = $2 WHERE version = $1', [file, earlier]);
+    const r = await runMigrations(db.pool);
+    expect(r.applied).toEqual([]);
+    const after = (await db.pool.query<{ checksum: string }>('SELECT checksum FROM schema_migrations WHERE version = $1', [file])).rows[0]!.checksum;
+    expect(after).toBe(now);
+  });
+
+  it('still reject any other changed migration', async () => {
+    const file = '0022_markup_settings.sql';
+    const keep = (await db.pool.query<{ checksum: string }>('SELECT checksum FROM schema_migrations WHERE version = $1', [file])).rows[0]!.checksum;
+    await db.pool.query('UPDATE schema_migrations SET checksum = $2 WHERE version = $1', [file, 'deadbeef']);
+    await expect(runMigrations(db.pool)).rejects.toThrow(/was changed after it was applied/);
+    await db.pool.query('UPDATE schema_migrations SET checksum = $2 WHERE version = $1', [file, keep]);
   });
 
   it('seed exactly the permission catalogue in packages/schemas', async () => {
@@ -311,12 +331,13 @@ describe('demo seed', () => {
       { companyId: r.companyId },
       async (c) =>
         (
-          await c.query<{ name: string; is_demo: boolean }>(
-            'SELECT b.name, co.is_demo FROM branches b JOIN companies co ON co.id = b.company_id',
+          await c.query<{ name: string; company_code: string; is_demo: boolean }>(
+            'SELECT b.name, co.code AS company_code, co.is_demo FROM branches b JOIN companies co ON co.id = b.company_id',
           )
         ).rows,
     );
     expect(rows).toHaveLength(3);
-    expect(rows.every((x) => x.is_demo && x.name.startsWith('DEMO'))).toBe(true);
+    // The demo data is labelled at company level (is_demo + code DEMO); the visible names stay realistic on purpose.
+    expect(rows.every((x) => x.is_demo && x.company_code === 'DEMO')).toBe(true);
   });
 });

@@ -9,6 +9,7 @@ import { THEMES, type Theme } from '@/lib/themes';
 import { Avatar, useAvatar } from '@/components/shell';
 import { resizeImage } from '@/components/product-image';
 import { PasswordInput } from '@/components/password-input';
+import { BoycottQuick } from '@/components/boycott-quick';
 
 export default function Settings() {
   const { t, me, setTheme, can, locale } = useSession();
@@ -53,6 +54,7 @@ export default function Settings() {
           </Card>
           <PasswordCard />
         </div>
+        {can('company.manage') && <BoycottQuick />}
         {can('notification.manage') && <CompanySettings />}
         <div id="theme" />
         <Card title={t('st.theme')} sub={t('st.themeHint')}>

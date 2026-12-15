@@ -301,7 +301,7 @@ export class CatalogService {
       id = existing.id;
       await c.query(
         `UPDATE product_variants SET product_id = $2, full_name = $3, variant = $4, size_value = $5, size_unit = $6, purchase_price = $7,
-                cost_price = $8, selling_price = $9, shelf_life_days = $10, image_url = CASE WHEN $11::text = '' THEN NULL ELSE coalesce($11::text, image_url) END, status = coalesce($12, status), deleted_at = NULL
+                cost_price = $8, selling_price = $9, shelf_life_days = $10, image_url = CASE WHEN $11::text = '' THEN NULL ELSE coalesce($11::text, image_url) END, status = CASE WHEN deleted_at IS NOT NULL THEN coalesce($12, 'active') ELSE coalesce($12, status) END, deleted_at = NULL, deleted_by = NULL
           WHERE id = $1`,
         [
           id,
@@ -408,8 +408,8 @@ export class CatalogService {
           `Product still has ${s.q} units in stock. Write off or sell the stock first, or mark it discontinued.`,
         );
       const r = await c.query(
-        `UPDATE product_variants SET deleted_at = now(), status = 'discontinued' WHERE id = $1 AND deleted_at IS NULL`,
-        [id],
+        `UPDATE product_variants SET deleted_at = now(), deleted_by = $2, status = 'discontinued' WHERE id = $1 AND deleted_at IS NULL`,
+        [id, u.id],
       );
       if (!r.rowCount) throw new NotFoundException();
       // The product is gone everywhere at once: its open discount offers close too.
@@ -425,6 +425,63 @@ export class CatalogService {
         entityId: id,
       });
       return { ok: true };
+    });
+  }
+
+  /**
+   * The recycle bin: products that were removed, newest first. Read requests hide them everywhere else, so this
+   * one lifts the hiding for its own transaction. Nothing is ever deleted from the database.
+   */
+  deleted(u: AuthUser, q: { q?: string }) {
+    return this.db.tx(u, async (c) => {
+      await c.query(`SELECT set_config('app.hide_boycott', 'off', true)`);
+      const term = (q.q ?? '').trim().slice(0, 80).replace(/[\\%_]/g, '\\$&');
+      const items = await rows(
+        c,
+        `SELECT v.id, v.sku, v.full_name, v.selling_price::bigint AS selling_price, v.deleted_at,
+                CASE WHEN v.image_url LIKE 'data:%' THEN NULL ELSE v.image_url END AS image_url,
+                br.name AS brand_name, cat.name AS category_name, du.full_name AS deleted_by_name,
+                (SELECT count(*)::int FROM sales_history sh WHERE sh.variant_id = v.id) AS sales_rows,
+                (SELECT max(sh.sold_on)::text FROM sales_history sh WHERE sh.variant_id = v.id) AS last_sold_on
+           FROM product_variants v
+           JOIN products p ON p.id = v.product_id
+           LEFT JOIN brands br ON br.id = p.brand_id
+           LEFT JOIN categories cat ON cat.id = p.category_id
+           LEFT JOIN users du ON du.id = v.deleted_by
+          WHERE v.company_id = $1 AND v.deleted_at IS NOT NULL
+            AND ($2 = '' OR v.full_name ILIKE '%' || $2 || '%' OR v.sku ILIKE '%' || $2 || '%')
+          ORDER BY v.deleted_at DESC, v.full_name
+          LIMIT 500`,
+        [u.companyId, term],
+      );
+      const total = await one(c, `SELECT count(*)::int AS n FROM product_variants WHERE company_id = $1 AND deleted_at IS NOT NULL`, [u.companyId]);
+      return { items, total: total?.n ?? 0 };
+    });
+  }
+
+  /**
+   * Brings removed products back everywhere at once. The AI offers that were closed when the product was removed
+   * stay closed; the next AI run makes fresh ones.
+   */
+  restore(u: AuthUser, ids: string[]) {
+    return this.db.tx(u, async (c) => {
+      const r = await c.query<{ id: string; sku: string; full_name: string }>(
+        `UPDATE product_variants SET deleted_at = NULL, deleted_by = NULL, status = 'active', updated_at = now()
+          WHERE company_id = $2 AND id = ANY($1::uuid[]) AND deleted_at IS NOT NULL
+          RETURNING id, sku, full_name`,
+        [ids, u.companyId],
+      );
+      for (const v of r.rows) {
+        await this.audit.record(c, {
+          companyId: u.companyId,
+          actorUserId: u.id,
+          action: 'catalog.variant_restored',
+          entityType: 'product_variant',
+          entityId: v.id,
+          metadata: { sku: v.sku, name: v.full_name },
+        });
+      }
+      return { restored: r.rowCount ?? 0, requested: ids.length };
     });
   }
 }

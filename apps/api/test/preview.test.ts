@@ -78,9 +78,8 @@ describe('preview API', () => {
     expect(res.body.company.code).toBe('DEMO');
     expect(res.body.branches).toHaveLength(3);
     expect(res.body.users).toHaveLength(6);
-    expect(res.body.users.every((u: { fullName: string }) => u.fullName.startsWith('DEMO'))).toBe(
-      true,
-    );
+    // Demo employees have realistic names, but every one of them uses the reserved demo e-mail domain.
+    expect(res.body.users.every((u: { email: string }) => u.email.endsWith('@demo.market-ai.test'))).toBe(true);
     expect(res.body.roles.map((r: { code: string }) => r.code)).not.toContain('super_admin');
     expect(JSON.stringify(res.body)).not.toContain('Real Market');
   });

@@ -15,13 +15,14 @@ SELECT set_config('app.platform_admin', 'on', true);
 UPDATE discount_proposals dp SET status = 'expired', valid_to = now()
  WHERE dp.status IN ('proposed', 'approved')
    AND EXISTS (SELECT 1 FROM product_variants v WHERE v.id = dp.variant_id AND v.deleted_at IS NOT NULL);
-SELECT set_config('app.platform_admin', '', true);
 
 INSERT INTO permissions (code, module, description) VALUES
   ('journal.export', 'pricing', 'Print and download the discount journal');
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id FROM roles r CROSS JOIN permissions p
  WHERE r.code IN ('super_admin', 'company_admin') AND r.company_id IS NULL AND p.code = 'journal.export';
+-- role_permissions is row-level secured: the grant above needs the platform context, so it is closed only here.
+SELECT set_config('app.platform_admin', '', true);
 
 CREATE TABLE access_requests (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),

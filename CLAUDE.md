@@ -9,7 +9,7 @@ Guidance for AI assistants and engineers working in this repository.
 - Stock changes and audit records are append-only. Corrections are new reversing rows.
 - Prices below cost require the `price.approve_below_cost` permission and must show the expected loss.
 - Access rules are enforced on the backend (API guards and PostgreSQL row-level security), never only in the UI.
-- Demo data is labelled (`is_demo = true`, names start with `DEMO`). Never present it as real business data.
+- Demo data is labelled (`is_demo = true`, company code is `DEMO`, visible name stays `Market AI`, employees use `@demo.market-ai.test` e-mails). Never present it as real business data.
 - Do not claim an integration (email, ERP, POS, payment, maps) works until it has been configured and tested.
 - No secrets in code or frontend bundles. Configuration comes from environment variables.
 
@@ -17,7 +17,8 @@ Guidance for AI assistants and engineers working in this repository.
 
 - TypeScript strict mode everywhere. Shared constants live in `packages/schemas`.
 - Database changes are new files in `apps/api/migrations/NNNN_name.sql`. Never edit an applied migration;
-  the migrator rejects changed checksums.
+  the migrator rejects changed checksums. The only exception is the explicit `ACCEPTED_EARLIER_CHECKSUMS` list in
+  `apps/api/src/database/migrator.ts` (0023, corrected once after production had applied it); do not add to it.
 - Every tenant table has `company_id`, row-level security enabled and forced, and a policy using
   `app.current_company_id()` / `app.is_platform_admin()`.
 - All tenant work goes through `withTenant(pool, ctx, fn)` so the context is set per transaction.
