@@ -1924,6 +1924,7 @@ tfoot td {
 @media (max-height:700px){.ah-alif{height:46vh}}
 .confirm-lines{margin:0;padding-left:18px;display:grid;gap:4px;font-size:14px;max-height:50vh;overflow:auto}
 /* Mobile login layout fix */
+/* Mobile login motto fix */
 @media (max-width: 900px) {
   .auth-wrap {
     grid-template-columns: minmax(0, 1fr) !important;
@@ -1932,7 +1933,34 @@ tfoot td {
   }
 
   .auth-hero {
-    display: none !important;
+    display: flex !important;
+    flex-direction: column;
+    justify-content: center;
+    gap: 20px;
+    width: 100%;
+    min-width: 0;
+    min-height: 220px;
+    padding: 28px 24px;
+  }
+
+  .auth-hero .ah-brand {
+    display: none;
+  }
+
+  .ah-body {
+    display: block !important;
+    width: 100%;
+  }
+
+  .login-slogan {
+    display: block !important;
+    font-size: 29px;
+    line-height: 1.2;
+  }
+
+  .ah-tag {
+    display: block !important;
+    font-size: 14px;
   }
 
   .auth-panel {
