@@ -1983,7 +1983,11 @@ tfoot td {
 }
 @media (max-width: 900px) {
   .ah-alif {
-    top: 60% !important;
+    top: 50% !important;
+    left: 50% !important;
+    height: 32vh !important;
+    max-height: 260px !important;
+    width: auto !important;
     transform: translate(-50%, -50%) !important;
   }
 }
