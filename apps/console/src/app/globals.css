@@ -1981,3 +1981,9 @@ tfoot td {
     padding-top: 78px !important;
   }
 }
+@media (max-width: 900px) {
+  .ah-alif {
+    top: 60% !important;
+    transform: translate(-50%, -50%) !important;
+  }
+}
